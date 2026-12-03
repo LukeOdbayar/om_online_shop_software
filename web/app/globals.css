@@ -461,3 +461,18 @@ select.input { padding: 0 10px; }
   font-weight: 600;
   max-width: calc(100vw - 32px);
 }
+
+
+/* ---------- Loading ---------- */
+.loading { display: flex; flex-direction: column; gap: 16px; }
+.loading-bar, .loading-box {
+  border-radius: 16px;
+  background: linear-gradient(90deg, #e9edf3 25%, #f5f7fa 50%, #e9edf3 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s infinite;
+}
+.loading-bar { height: 40px; max-width: 320px; }
+.loading-box { height: 220px; }
+.loading-box.short { height: 120px; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .loading-bar, .loading-box { animation: none; } }
