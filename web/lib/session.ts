@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { ApiError, apiCall, type Me } from './api'
 import { ACCESS } from './cookies'
+import { errorInfo, sendLog } from './log'
 
 export async function getToken() {
   return (await cookies()).get(ACCESS)?.value
@@ -37,7 +38,13 @@ export async function apiAction<T>(method: string, path: string, body?: unknown)
   try {
     return { ok: true, data: await apiCall<T>(method, path, body, token) }
   } catch (e) {
-    if (e instanceof ApiError) return { ok: false, error: e.code }
+    if (e instanceof ApiError) {
+      // 4xx are normal answers (wrong input, no permission). 5xx are real errors: log them.
+      if (e.status >= 500) await sendLog('error', `API answered ${e.status}: ${e.message}`, { path, method, status: e.status })
+      return { ok: false, error: e.code }
+    }
+    const info = errorInfo(e)
+    await sendLog('error', `cannot reach the API: ${info.message}`, { path, method, stack: info.stack })
     return { ok: false, error: 'no_server' }
   }
 }

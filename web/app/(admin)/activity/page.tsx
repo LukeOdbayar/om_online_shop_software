@@ -1,4 +1,6 @@
 // Activity log: every change, who made it and when. Filters work without JavaScript.
+import { Suspense } from 'react'
+import PageLoading from '../../../components/page-loading'
 import Link from 'next/link'
 import type { AuditEntry, Role, User } from '../../../lib/api'
 import { apiGet, can, getMe } from '../../../lib/session'
@@ -14,7 +16,7 @@ type Search = { person?: string; area?: string; when?: string; before?: string }
 const AREAS = ['users', 'roles', 'products', 'product_categories', 'company_settings']
 const PAGE = 50
 
-export default async function ActivityPage({ searchParams }: { searchParams: Promise<Search> }) {
+async function ActivityContent({ searchParams }: { searchParams: Promise<Search> }) {
   const [me, lang, sp] = await Promise.all([getMe(), getLang(), searchParams])
   const t = makeT(lang)
   if (!can(me, 'audit:read')) return <NoAccess />
@@ -157,5 +159,14 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         )}
       </section>
     </>
+  )
+}
+
+// The data loads inside Suspense, so the page frame shows at once.
+export default function ActivityPage({ searchParams }: { searchParams: Promise<Search> }) {
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <ActivityContent searchParams={searchParams} />
+    </Suspense>
   )
 }

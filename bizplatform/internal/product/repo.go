@@ -18,19 +18,28 @@ type queryer interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
+// coming = items in China orders that are not in stock yet. Items get their product
+// when the order is received, so before that they are matched by name.
 const productSelect = `
-	SELECT p.id, p.code, p.name, p.brand, c.code, p.sell_price, p.warranty_months,
-	       p.details, p.photo_url, p.version, p.created_at, p.updated_at
+	SELECT p.id, p.code, p.name, p.brand, c.code, c.name, p.sell_price, p.warranty_months,
+	       p.details, p.photo_url, p.stock_qty, p.last_cost, p.min_stock,
+	       COALESCE((SELECT sum(i.qty)
+	                 FROM china_order_items i JOIN china_orders o ON o.id = i.order_id
+	                 WHERE i.deleted_at IS NULL AND o.deleted_at IS NULL AND o.status <> 'stock'
+	                   AND (i.product_id = p.id OR (i.product_id IS NULL AND lower(btrim(i.name)) = lower(p.name)))), 0),
+	       p.version, p.created_at, p.updated_at
 	FROM products p
 	LEFT JOIN product_categories c ON c.id = p.category_id`
 
 func scanProduct(row interface{ Scan(...any) error }) (Product, error) {
 	var p Product
-	var cat sql.NullString
-	err := row.Scan(&p.ID, &p.Code, &p.Name, &p.Brand, &cat, &p.SellPrice, &p.WarrantyMonths,
-		&p.Details, &p.PhotoURL, &p.Version, &p.CreatedAt, &p.UpdatedAt)
+	var cat, catName sql.NullString
+	err := row.Scan(&p.ID, &p.Code, &p.Name, &p.Brand, &cat, &catName, &p.SellPrice, &p.WarrantyMonths,
+		&p.Details, &p.PhotoURL, &p.StockQty, &p.LastCost, &p.MinStock, &p.Coming,
+		&p.Version, &p.CreatedAt, &p.UpdatedAt)
 	if cat.Valid {
 		p.CategoryCode = &cat.String
+		p.CategoryName = &catName.String
 	}
 	return p, err
 }
@@ -67,27 +76,62 @@ func (r *Repo) Get(ctx context.Context, q queryer, code string) (Product, error)
 	return p, err
 }
 
-func (r *Repo) Create(ctx context.Context, actorID string, p Product) (Product, error) {
+// Create adds a product. With no code, the next free P-number is used.
+// startStock and cost are for products added by hand (not from a China order).
+func (r *Repo) Create(ctx context.Context, actorID string, p Product, startStock int, cost int64) (Product, error) {
 	var out Product
 	err := r.db.Tx(ctx, actorID, func(tx *sql.Tx) error {
 		catID, err := categoryID(ctx, tx, p.CategoryCode)
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `
-			INSERT INTO products (code, name, brand, category_id, sell_price, warranty_months, details, photo_url)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			p.Code, p.Name, p.Brand, catID, p.SellPrice, p.WarrantyMonths, p.Details, p.PhotoURL)
+		if p.Code == "" {
+			if p.Code, err = NextCode(ctx, tx); err != nil {
+				return err
+			}
+		}
+		var id string
+		err = tx.QueryRowContext(ctx, `
+			INSERT INTO products (code, name, brand, category_id, sell_price, warranty_months, details, photo_url,
+			                      min_stock, stock_qty, last_cost)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+			p.Code, p.Name, p.Brand, catID, p.SellPrice, p.WarrantyMonths, p.Details, p.PhotoURL,
+			p.MinStock, startStock, cost).Scan(&id)
 		if db.SQLState(err) == db.UniqueViolation {
 			return httpx.Conflict("Product code " + p.Code + " already exists")
 		}
 		if err != nil {
 			return err
 		}
+		if startStock > 0 {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO stock_moves (product_id, change, stock_after, reason, note)
+				VALUES ($1, $2, $2, 'start', 'Added by hand')`, id, startStock); err != nil {
+				return err
+			}
+		}
 		out, err = r.Get(ctx, tx, p.Code)
 		return err
 	})
 	return out, err
+}
+
+// NextCode gives the next free P-number (P-001, P-002 …).
+func NextCode(ctx context.Context, tx *sql.Tx) (string, error) {
+	for range 1000 {
+		var code string
+		var taken bool
+		err := tx.QueryRowContext(ctx, `
+			SELECT c, EXISTS (SELECT 1 FROM products WHERE code = c AND deleted_at IS NULL)
+			FROM (SELECT 'P-' || lpad(nextval('product_code_seq')::text, 3, '0') AS c) x`).Scan(&code, &taken)
+		if err != nil {
+			return "", err
+		}
+		if !taken {
+			return code, nil
+		}
+	}
+	return "", errors.New("no free product code found")
 }
 
 // Update changes a product only if its version is still the one the client saw.
@@ -103,6 +147,9 @@ func (r *Repo) Update(ctx context.Context, actorID, code string, version int, in
 			return errStale
 		}
 		in.apply(&p)
+		if p.Code == "" {
+			return httpx.BadRequest("Code is required")
+		}
 		if err := p.validate(); err != nil {
 			return err
 		}
@@ -113,10 +160,10 @@ func (r *Repo) Update(ctx context.Context, actorID, code string, version int, in
 		res, err := tx.ExecContext(ctx, `
 			UPDATE products
 			SET code = $1, name = $2, brand = $3, category_id = $4, sell_price = $5,
-			    warranty_months = $6, details = $7, photo_url = $8
-			WHERE id = $9 AND version = $10 AND deleted_at IS NULL`,
+			    warranty_months = $6, details = $7, photo_url = $8, min_stock = $9
+			WHERE id = $10 AND version = $11 AND deleted_at IS NULL`,
 			p.Code, p.Name, p.Brand, catID, p.SellPrice, p.WarrantyMonths, p.Details, p.PhotoURL,
-			p.ID, version)
+			p.MinStock, p.ID, version)
 		if db.SQLState(err) == db.UniqueViolation {
 			return httpx.Conflict("Product code " + p.Code + " already exists")
 		}
@@ -165,19 +212,31 @@ func categoryID(ctx context.Context, q queryer, code *string) (*string, error) {
 	return &id, nil
 }
 
+const categorySelect = `
+	SELECT c.id, c.code, c.name, c.examples, c.needs_license, c.has_batteries, c.notes,
+	       COALESCE(p.cnt, 0), COALESCE(p.stock, 0), c.version, c.created_at
+	FROM product_categories c
+	LEFT JOIN (SELECT category_id, count(*) AS cnt, sum(stock_qty) AS stock
+	           FROM products WHERE deleted_at IS NULL GROUP BY category_id) p ON p.category_id = c.id
+	WHERE c.deleted_at IS NULL`
+
+func scanCategory(row interface{ Scan(...any) error }) (Category, error) {
+	var c Category
+	err := row.Scan(&c.ID, &c.Code, &c.Name, &c.Examples, &c.NeedsLicense, &c.HasBatteries, &c.Notes,
+		&c.Products, &c.InStock, &c.Version, &c.CreatedAt)
+	return c, err
+}
+
 func (r *Repo) ListCategories(ctx context.Context) ([]Category, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, code, name, needs_license, has_batteries, notes, version, created_at
-		FROM product_categories WHERE deleted_at IS NULL ORDER BY code`)
+	rows, err := r.db.QueryContext(ctx, categorySelect+` ORDER BY c.code`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	items := []Category{}
 	for rows.Next() {
-		var c Category
-		if err := rows.Scan(&c.ID, &c.Code, &c.Name, &c.NeedsLicense, &c.HasBatteries,
-			&c.Notes, &c.Version, &c.CreatedAt); err != nil {
+		c, err := scanCategory(rows)
+		if err != nil {
 			return nil, err
 		}
 		items = append(items, c)
@@ -185,17 +244,49 @@ func (r *Repo) ListCategories(ctx context.Context) ([]Category, error) {
 	return items, rows.Err()
 }
 
+// CreateCategory adds a category. With no code, the next C-number is used.
 func (r *Repo) CreateCategory(ctx context.Context, actorID string, c Category) (Category, error) {
+	var id string
 	err := r.db.Tx(ctx, actorID, func(tx *sql.Tx) error {
+		if c.Code == "" {
+			if err := tx.QueryRowContext(ctx, `
+				SELECT 'C-' || lpad((COALESCE(max(substring(code FROM '^C-(\d+)$')::int), 0) + 1)::text, 2, '0')
+				FROM product_categories`).Scan(&c.Code); err != nil {
+				return err
+			}
+		}
 		err := tx.QueryRowContext(ctx, `
-			INSERT INTO product_categories (code, name, needs_license, has_batteries, notes)
-			VALUES ($1, $2, $3, $4, $5)
-			RETURNING id, version, created_at`,
-			c.Code, c.Name, c.NeedsLicense, c.HasBatteries, c.Notes).Scan(&c.ID, &c.Version, &c.CreatedAt)
+			INSERT INTO product_categories (code, name, examples, needs_license, has_batteries, notes)
+			VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+			c.Code, c.Name, c.Examples, c.NeedsLicense, c.HasBatteries, c.Notes).Scan(&id)
 		if db.SQLState(err) == db.UniqueViolation {
 			return httpx.Conflict("Category code " + c.Code + " already exists")
 		}
 		return err
 	})
-	return c, err
+	if err != nil {
+		return c, err
+	}
+	return scanCategory(r.db.QueryRowContext(ctx, categorySelect+` AND c.id = $1`, id))
+}
+
+// UpdateCategory changes a category's name, examples, warnings and rules.
+func (r *Repo) UpdateCategory(ctx context.Context, actorID, code string, c Category) (Category, error) {
+	err := r.db.Tx(ctx, actorID, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE product_categories SET name = $2, examples = $3, needs_license = $4, has_batteries = $5, notes = $6
+			WHERE code = $1 AND deleted_at IS NULL`,
+			code, c.Name, c.Examples, c.NeedsLicense, c.HasBatteries, c.Notes)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return httpx.NotFound("Category not found")
+		}
+		return nil
+	})
+	if err != nil {
+		return c, err
+	}
+	return scanCategory(r.db.QueryRowContext(ctx, categorySelect+` AND c.code = $1`, code))
 }

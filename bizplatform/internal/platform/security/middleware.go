@@ -38,6 +38,7 @@ func RequireAuth(t *Tokens) func(http.Handler) http.Handler {
 				httpx.WriteError(w, r, httpx.ErrUnauthorized)
 				return
 			}
+			httpx.SetUserID(r.Context(), c.UserID) // so the request log shows who it was
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), claimsKey, c)))
 		})
 	}

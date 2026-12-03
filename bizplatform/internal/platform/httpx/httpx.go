@@ -59,7 +59,14 @@ func WriteJSON(w http.ResponseWriter, status int, v any) error {
 func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	var e *Error
 	if !errors.As(err, &e) {
-		slog.ErrorContext(r.Context(), "request failed", "err", err, "request_id", RequestIDFrom(r.Context()))
+		// The details go to the log; the person only sees a plain message and the request id.
+		slog.ErrorContext(r.Context(), "request failed",
+			"err", err,
+			"method", r.Method,
+			"path", r.URL.Path,
+			"status", http.StatusInternalServerError,
+			"request_id", RequestIDFrom(r.Context()),
+			"user_id", UserIDFrom(r.Context()))
 		e = NewError(http.StatusInternalServerError, "internal", "Something went wrong")
 	}
 	_ = WriteJSON(w, e.Status, map[string]any{

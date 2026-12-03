@@ -18,6 +18,7 @@ export const AREAS: { id: string; label: Key; hint: Key; kinds: Kind[] }[] = [
   { id: 'roles', label: 'area.roles', hint: 'area.roles.hint', kinds: ['read', 'write'] },
   { id: 'audit', label: 'area.audit', hint: 'area.audit.hint', kinds: ['read'] },
   { id: 'settings', label: 'area.settings', hint: 'area.settings.hint', kinds: ['read', 'write'] },
+  { id: 'logs', label: 'area.logs', hint: 'area.logs.hint', kinds: ['read'] },
 ]
 
 const KIND_LABEL: Record<Kind, Key> = {

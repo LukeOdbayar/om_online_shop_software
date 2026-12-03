@@ -29,9 +29,10 @@ const ICONS = {
   logout: icon(<><path d="M15 4h4v16h-4" /><path d="M10 8l-4 4 4 4" /><path d="M6 12h10" /></>),
 }
 
-const SHOP: { key: Key; icon: keyof typeof ICONS }[] = [
-  { key: 'nav.products', icon: 'products' },
-  { key: 'nav.orders', icon: 'orders' },
+// Pages with href are ready; the rest show "Soon".
+const SHOP: { key: Key; icon: keyof typeof ICONS; href?: string; perm?: string }[] = [
+  { key: 'nav.products', icon: 'products', href: '/products', perm: 'products:read' },
+  { key: 'nav.orders', icon: 'orders', href: '/orders', perm: 'orders:read' },
   { key: 'nav.sales', icon: 'sales' },
   { key: 'nav.customers', icon: 'customers' },
   { key: 'nav.services', icon: 'services' },
@@ -62,13 +63,25 @@ export default function Sidebar({ name, permissions }: { name: string; permissio
       </Link>
 
       <div className="nav-group">{t('nav.shop')}</div>
-      {SHOP.map((item) => (
-        <div key={item.key} className="nav-soon">
-          {ICONS[item.icon]}
-          <span>{t(item.key)}</span>
-          <span className="soon">{t('nav.soon')}</span>
-        </div>
-      ))}
+      {SHOP.map((item) => {
+        if (item.href && item.perm && !permissions.includes(item.perm)) return null
+        if (item.href) {
+          const section = item.href.split('/').slice(0, 2).join('/') // /products/categories → /products
+          return (
+            <Link key={item.key} href={item.href} className={isActive(section) ? 'nav-link active' : 'nav-link'} aria-current={isActive(section) ? 'page' : undefined}>
+              {ICONS[item.icon]}
+              {t(item.key)}
+            </Link>
+          )
+        }
+        return (
+          <div key={item.key} className="nav-soon">
+            {ICONS[item.icon]}
+            <span>{t(item.key)}</span>
+            <span className="soon">{t('nav.soon')}</span>
+          </div>
+        )
+      })}
 
       <div className="nav-group">{t('nav.admin')}</div>
       {adminLinks.map((l) => (

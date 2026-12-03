@@ -1,5 +1,5 @@
 // Talks to the Go API. Runs only on the Next.js server, never in the browser.
-const API_URL = process.env.API_URL ?? 'http://localhost:8080'
+export const API_URL = process.env.API_URL ?? 'http://localhost:8080'
 
 export type TokenPair = {
   access_token: string
@@ -102,4 +102,172 @@ export const api = {
   logout: (refreshToken: string) =>
     apiCall<void>('POST', '/api/v1/auth/logout', { refresh_token: refreshToken }),
   policy: (accessToken: string) => apiCall<Policy>('GET', '/api/v1/auth/policy', undefined, accessToken),
+}
+
+// ---------- China orders ----------
+export type ChinaStore = {
+  id: string
+  code: string
+  name: string
+  platform: string
+  link: string
+  wechat: string
+  rating: number
+  return_days: number
+  warranty_months: number
+  notes: string
+  orders: number
+  spent: number
+  tested: number
+  passed: number
+}
+
+export type CargoPrice = { id: string; goods_type: string; charged_by: string; price: number | null; notes: string }
+
+export type Cargo = {
+  id: string
+  code: string
+  name: string
+  contact: string
+  address_mn: string
+  address_cn: string
+  promised_days: string
+  delivers_dornod: boolean
+  customs_included: boolean
+  pays_sellers: boolean
+  notes: string
+  orders: number
+  paid: number
+  avg_days: number | null
+  prices: CargoPrice[]
+}
+
+export type OrderStatus = 'ordered' | 'shipped' | 'cargo' | 'arrived' | 'stock'
+
+export type OrderRow = {
+  id: string
+  code: string
+  status: OrderStatus
+  ordered_on: string
+  store_name: string
+  platform: string
+  cargo_name: string | null
+  what: string
+  goods_yuan: number
+  yuan_rate: number
+  total: number
+}
+
+export type OrderItem = {
+  id: string
+  name: string
+  product_id: string | null
+  qty: number
+  price_yuan: number
+  good_qty: number | null
+  sell_price: number | null
+  unit_cost: number
+}
+
+export type Order = {
+  id: string
+  code: string
+  status: OrderStatus
+  ordered_on: string
+  shipped_on: string | null
+  cargo_on: string | null
+  arrived_on: string | null
+  stocked_on: string | null
+  store_id: string
+  store_name: string
+  platform: string
+  store_link: string
+  cargo_id: string | null
+  cargo_name: string
+  cargo_contact: string
+  cargo_address_mn: string
+  cargo_address_cn: string
+  yuan_rate: number
+  china_shipping_yuan: number
+  bank_fee: number
+  card_fee_pct: number
+  cargo_kg: number
+  cargo_price_per_kg: number
+  customs: number
+  tracking_no: string
+  notes: string
+  items: OrderItem[]
+  costs: { goods_yuan: number; goods: number; shipping: number; bank_fee: number; card_fee: number; cargo: number; customs: number; total: number }
+}
+
+export type ProductTest = {
+  id: string
+  code: string
+  tested_on: string
+  order_id: string | null
+  order_code: string | null
+  product_name: string
+  tested: number
+  passed: number
+  tool: string
+  notes: string
+}
+
+export type Category = {
+  id: string
+  code: string
+  name: string
+  examples: string
+  needs_license: boolean
+  has_batteries: boolean
+  notes: string
+  products: number
+  in_stock: number
+}
+
+// ---------- Products page ----------
+export type Product = {
+  id: string
+  code: string // P-001
+  name: string
+  brand: string
+  category_code: string | null
+  category_name: string | null
+  sell_price: number // 0 = not set
+  stock_qty: number
+  last_cost: number // 0 = not known yet
+  min_stock: number // warn below this, 0 = no warning
+  coming: number // in China orders not in stock yet
+  version: number
+}
+
+export type StockReason = 'start' | 'china' | 'sale' | 'count' | 'broken' | 'lost' | 'used' | 'returned'
+
+export type StockMove = {
+  id: string
+  at: string
+  reason: StockReason
+  change: number
+  stock_after: number
+  note: string
+  order_id: string | null
+  order_code: string | null
+  who: string
+}
+
+export type ProductHistory = {
+  product: Product
+  moves: StockMove[]
+  prices: { price: number; at: string; who: string }[]
+  bought: {
+    order_id: string
+    order_code: string
+    store: string
+    ordered_on: string
+    status: OrderStatus
+    qty: number
+    good_qty: number | null
+    unit_cost: number | null
+  }[]
+  tests: { code: string; tested_on: string; tested: number; passed: number; tool: string; notes: string; order_code: string }[]
 }

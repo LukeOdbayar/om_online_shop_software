@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -15,42 +16,67 @@ import (
 
 	"bizplatform/internal/audit"
 	"bizplatform/internal/auth"
+	"bizplatform/internal/china"
 	"bizplatform/internal/dashboard"
+	"bizplatform/internal/logs"
 	"bizplatform/internal/platform/config"
 	"bizplatform/internal/platform/db"
 	"bizplatform/internal/platform/httpx"
+	"bizplatform/internal/platform/logx"
 	"bizplatform/internal/platform/security"
 	"bizplatform/internal/product"
 	"bizplatform/internal/settings"
 	"bizplatform/migrations"
 )
 
+// version is set when building: go build -ldflags "-X main.version=1.2.0"
+var version = "dev"
+
 func main() {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	started := time.Now()
+	level, asJSON := logx.FromEnv()
+	log, store := logx.New(os.Stdout, level, asJSON)
 	slog.SetDefault(log)
-	if err := run(log); err != nil {
-		log.Error("server stopped", "err", err)
+
+	log.Info("starting BizPlatform API", "version", version, "go", runtime.Version(), "pid", os.Getpid())
+	if err := run(log, store, started); err != nil {
+		log.Error("server could not start", "err", err)
+		store.Close(2 * time.Second)
 		os.Exit(1)
 	}
 }
 
-func run(log *slog.Logger) error {
+func run(log *slog.Logger, store *logx.Store, started time.Time) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
+	log.Info("settings loaded",
+		"port", cfg.Port,
+		"database", cfg.SafeDatabaseURL(),
+		"cors_origin", cfg.CORSOrigin,
+		"login_token", cfg.AccessTTL.String(),
+		"website_error_logging", cfg.LogKey != "")
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	database, err := db.Open(ctx, "pgx", cfg.DatabaseURL)
+	database, err := connect(ctx, log, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer database.Close()
+	store.Start(ctx, database.DB)
+	defer store.Close(5 * time.Second) // runs before database.Close (defers run last-in, first-out)
 
-	if err := db.Migrate(ctx, database.DB, migrations.FS, log); err != nil {
+	applied, total, err := db.Migrate(ctx, database.DB, migrations.FS, log)
+	if err != nil {
 		return err
+	}
+	log.Info("database is up to date", "new_migrations", applied, "migrations", total)
+
+	for _, w := range cfg.Warnings() {
+		log.Warn("setting needs attention", "problem", w)
 	}
 
 	tokens := security.NewTokens(cfg.JWTSecret)
@@ -76,6 +102,8 @@ func run(log *slog.Logger) error {
 	audit.NewHandler(database).Routes(mux, requireAuth)
 	settings.NewHandler(settingsRepo).Routes(mux, requireAuth)
 	dashboard.NewHandler(database).Routes(mux, requireAuth)
+	china.NewHandler(database).Routes(mux, requireAuth)
+	logs.NewHandler(database, store, cfg.LogKey).Routes(mux, requireAuth)
 
 	handler := httpx.Chain(mux,
 		httpx.RequestID,
@@ -91,19 +119,53 @@ func run(log *slog.Logger) error {
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
+		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
 
 	// Stop cleanly on Ctrl+C or "docker stop": finish requests in progress first.
 	go func() {
 		<-ctx.Done()
+		log.Info("stopping server (finishing open requests)")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		srv.Shutdown(shutdownCtx) //nolint:errcheck
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			log.Warn("some requests were cut off while stopping", "err", err)
+		}
 	}()
 
-	log.Info("listening", "port", cfg.Port)
+	log.Info("server started",
+		"url", "http://localhost:"+cfg.Port,
+		"version", version,
+		"startup_ms", time.Since(started).Milliseconds(),
+		logx.Save)
+
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return err
+		return err // for example: the port is already in use
 	}
+	log.Info("server stopped", "ran_for", time.Since(started).Round(time.Second).String(), logx.Save)
 	return nil
+}
+
+// connect waits for the database (it may still be starting in Docker): 10 tries, 2 seconds apart.
+func connect(ctx context.Context, log *slog.Logger, url string) (*db.DB, error) {
+	var lastErr error
+	for try := 1; try <= 10; try++ {
+		start := time.Now()
+		database, err := db.Open(ctx, "pgx", url)
+		if err == nil {
+			var serverVersion string
+			_ = database.QueryRowContext(ctx, `SHOW server_version`).Scan(&serverVersion)
+			log.Info("database connected", "postgres", serverVersion, "took_ms", time.Since(start).Milliseconds())
+			return database, nil
+		}
+		lastErr = err
+		log.Info("database not ready yet, trying again", "try", try, "of", 10, "err", err)
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
+	}
+	return nil, errors.New("cannot reach the database after 10 tries: " + lastErr.Error() +
+		". Is PostgreSQL running? (docker compose up)")
 }

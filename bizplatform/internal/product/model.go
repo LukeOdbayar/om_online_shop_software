@@ -15,7 +15,12 @@ type Product struct {
 	Name           string    `json:"name"`
 	Brand          string    `json:"brand"`
 	CategoryCode   *string   `json:"category_code"` // C-01, or null
-	SellPrice      int64     `json:"sell_price"`    // whole tögrög
+	CategoryName   *string   `json:"category_name"`
+	SellPrice      int64     `json:"sell_price"` // whole tögrög
+	StockQty       int       `json:"stock_qty"`
+	LastCost       int64     `json:"last_cost"` // real cost of one, 0 = not known yet
+	MinStock       int       `json:"min_stock"` // warn below this
+	Coming         int       `json:"coming"`    // in China orders not in stock yet
 	WarrantyMonths int       `json:"warranty_months"`
 	Details        string    `json:"details"`
 	PhotoURL       string    `json:"photo_url"`
@@ -35,6 +40,11 @@ type ProductInput struct {
 	WarrantyMonths *int    `json:"warranty_months"`
 	Details        *string `json:"details"`
 	PhotoURL       *string `json:"photo_url"`
+	MinStock       *int    `json:"min_stock"`
+
+	// Only when adding a product by hand (POST):
+	StartStock *int   `json:"start_stock"` // how many you have now
+	Cost       *int64 `json:"cost"`        // what one cost you
 }
 
 // apply copies the sent fields onto p.
@@ -68,29 +78,37 @@ func (in ProductInput) apply(p *Product) {
 	if in.PhotoURL != nil {
 		p.PhotoURL = strings.TrimSpace(*in.PhotoURL)
 	}
+	if in.MinStock != nil {
+		p.MinStock = *in.MinStock
+	}
 }
 
 func (p Product) validate() error {
 	switch {
-	case p.Code == "" || len(p.Code) > 32:
-		return httpx.BadRequest("Code is required (max 32 characters)")
+	case len(p.Code) > 32:
+		return httpx.BadRequest("Code is too long (max 32 characters)")
 	case p.Name == "" || len(p.Name) > 200:
 		return httpx.BadRequest("Name is required (max 200 characters)")
 	case p.SellPrice < 0:
 		return httpx.BadRequest("Sell price can't be negative")
 	case p.WarrantyMonths < 0 || p.WarrantyMonths > 120:
 		return httpx.BadRequest("Warranty must be 0 to 120 months")
+	case p.MinStock < 0 || p.MinStock > 100000:
+		return httpx.BadRequest("Low-stock warning must be 0 to 100000")
 	}
 	return nil
 }
 
 type Category struct {
 	ID           string    `json:"id"`
-	Code         string    `json:"code"` // C-01
+	Code         string    `json:"code"` // C-01 (made for you if empty)
 	Name         string    `json:"name"`
+	Examples     string    `json:"examples"`
 	NeedsLicense bool      `json:"needs_license"`
 	HasBatteries bool      `json:"has_batteries"`
-	Notes        string    `json:"notes"`
+	Notes        string    `json:"notes"` // rules to remember
+	Products     int       `json:"products"`
+	InStock      int       `json:"in_stock"`
 	Version      int       `json:"version"`
 	CreatedAt    time.Time `json:"created_at"`
 }

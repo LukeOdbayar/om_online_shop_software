@@ -462,7 +462,6 @@ select.input { padding: 0 10px; }
   max-width: calc(100vw - 32px);
 }
 
-
 /* ---------- Loading ---------- */
 .loading { display: flex; flex-direction: column; gap: 16px; }
 .loading-bar, .loading-box {
@@ -476,3 +475,147 @@ select.input { padding: 0 10px; }
 .loading-box.short { height: 120px; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .loading-bar, .loading-box { animation: none; } }
+
+/* ---------- Error page ---------- */
+.error-panel h1 { font-size: 26px; font-weight: 700; }
+.code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  background: #f3f5f9;
+  border-radius: 8px;
+  padding: 2px 8px;
+  user-select: all;
+}
+
+/* ---------- China orders, stores, cargo, tests, categories ---------- */
+.tab-soon { display: inline-flex; align-items: center; gap: 8px; color: #6b7280; cursor: default; }
+.row-gap { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.row-between { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.stack { display: flex; flex-direction: column; gap: 24px; }
+.stack-small { display: flex; flex-wrap: wrap; gap: 6px; }
+.field-row { display: flex; flex-wrap: wrap; gap: 16px; }
+.field-row > .field { flex: 1 1 160px; min-width: 0; }
+.field-row > .grow-2 { flex: 2 1 240px; }
+.field-row > .grow-3 { flex: 3 1 260px; }
+.field-row.align-end { align-items: flex-end; }
+.field-row.align-end > .strong { padding-bottom: 12px; }
+.field-grid.two { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.ok-text { color: #067647; }
+.bad-text { color: #b42318; }
+.kpi-warn { background: #fffaeb; border-color: #fedf89; }
+.kpi-bad { background: #fef3f2; border-color: #fecdca; }
+.wide-table { min-width: 820px; }
+tr.top td { vertical-align: top; }
+.link.back { display: inline-block; font-weight: 600; margin-bottom: 4px; }
+.title-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+/* Status pills: same colors everywhere */
+.status-ordered { background: #e8eefd; color: #1d4ed8; }
+.status-shipped { background: #f4ebff; color: #6941c6; }
+.status-cargo { background: #fff4ed; color: #b93815; }
+.status-arrived { background: #fffaeb; color: #93370d; }
+.status-stock { background: #ecfdf3; color: #067647; }
+.status-bad { background: #fef3f2; color: #b42318; }
+
+/* Filter buttons */
+.pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.pill-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #cbd2dc;
+  border-radius: 999px;
+  background: #fff;
+  color: #111827;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pill-btn:hover { border-color: #1d4ed8; }
+.pill-btn.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+
+/* Order steps */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.step { flex: 1 1 140px; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: #fff; border: 1px solid #e2e7ef; color: #6b7280; }
+.step-dot { width: 32px; height: 32px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; background: #f3f5f9; }
+.step-label { font-weight: 600; }
+.step.done { color: #067647; }
+.step.done .step-dot { background: #067647; color: #fff; }
+.step.current { color: #1d4ed8; border-color: #1d4ed8; border-width: 2px; }
+.step.current .step-dot { background: #1d4ed8; color: #fff; }
+
+/* Check & receive */
+.check-panel { border: 2px solid #fedf89; background: #fffcf5; }
+.check-row { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 12px 0; border-bottom: 1px solid #eef1f5; }
+.check-row:last-of-type { border-bottom: 0; }
+.inline-field { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+.small-input { width: 96px; }
+.btn-ok { background: #067647; color: #fff; }
+.btn-ok:hover:not(:disabled) { background: #05603a; color: #fff; }
+.done-box { padding: 16px 20px; border-radius: 16px; background: #ecfdf3; border: 1px solid #a6e9c5; color: #05603a; font-weight: 600; }
+
+/* Facts (label over value) */
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 20px; padding: 14px 16px; background: #f8fafc; border-radius: 14px; }
+.facts.four { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+/* New order items */
+.items-box { border: 1px solid #e2e7ef; border-radius: 16px; padding: 12px 16px 16px; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.items-box legend { font-weight: 600; padding: 0 6px; }
+.item-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.item-row > .field { flex: 1 1 110px; min-width: 0; }
+.item-row > .grow-3 { flex: 3 1 240px; }
+.total-box { padding: 14px 16px; border-radius: 14px; background: #f3f6ff; font-weight: 600; }
+
+/* Costs */
+.cost-lines { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.cost-lines > div { display: flex; justify-content: space-between; gap: 16px; }
+.cost-lines dt { color: #374151; }
+.cost-lines dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.cost-total { border-top: 2px solid #e2e7ef; padding-top: 10px; margin-top: 4px; font-size: 20px; }
+.cost-total dt { color: #111827; font-weight: 700; }
+.cost-total dd { font-weight: 700; }
+.unit-row { display: flex; flex-wrap: wrap; gap: 6px 20px; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eef1f5; }
+.unit-row:last-child { border-bottom: 0; }
+.unit-numbers { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+
+/* Stores */
+.stars { color: #dc6803; letter-spacing: 2px; white-space: nowrap; }
+
+/* Cargo calculator */
+.calc-panel { background: #f3f6ff; border-color: #c7d7fe; }
+.quote-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.quote { background: #fff; border: 1px solid #e2e7ef; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.quote.best { border: 2px solid #067647; }
+.quote-price { font-size: 24px; font-weight: 700; }
+
+/* Tests */
+.test-row { display: flex; flex-direction: column; gap: 6px; padding: 14px 0; border-bottom: 1px solid #eef1f5; }
+.test-row:last-child { border-bottom: 0; }
+.help-list { display: flex; flex-direction: column; gap: 12px; }
+a.tab { display: inline-flex; align-items: center; text-decoration: none; }
+
+/* ---------- Products ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.status-none { background: #f3f5f9; color: #374151; }
+.warn-text { color: #b54708; }
+.link-text { color: #1d4ed8; }
+.big-number { font-size: 19px; font-weight: 700; }
+.toolbar { align-items: center; }
+.toolbar > .pills { margin-bottom: 0; }
+.toolbar > .input.auto-input { flex: 0 1 240px; width: auto; height: 48px; }
+.toolbar > .input.grow { height: 48px; }
+.row-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: nowrap; }
+.row-actions .btn { white-space: nowrap; text-decoration: none; }
+.fact-line { display: flex; justify-content: space-between; gap: 12px; padding: 14px 16px; background: #f3f6ff; border-radius: 14px; }
+.fact-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid #eef1f5; }
+.big-input { height: 58px; font-size: 22px; font-weight: 700; }
+.quick-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.quick-btn { flex: 1 1 90px; flex-direction: column; gap: 0; min-height: 52px; line-height: 1.2; }
+.result-box { padding: 12px 14px; border-radius: 12px; font-weight: 600; background: #f3f5f9; color: #374151; }
+.result-box.ok { background: #ecfdf3; color: #067647; }
+.result-box.bad { background: #fef3f2; color: #b42318; }
+.bought-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; padding: 14px 16px; background: #f8fafc; border-radius: 14px; }
+.inline-row { display: flex; gap: 10px; align-items: center; }
+.choice-list { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.choice-list legend { margin-bottom: 8px; }
+.choice { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 14px; border: 2px solid #d5dce8; border-radius: 12px; background: #fff; cursor: pointer; }
+.choice.on { border-color: #1d4ed8; background: #f3f6ff; }
+.choice input { width: 22px; height: 22px; margin: 0; accent-color: #1d4ed8; flex: none; }

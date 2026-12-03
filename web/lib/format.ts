@@ -57,3 +57,20 @@ export function formatMoney(value: unknown) {
   if (!Number.isFinite(n)) return String(value)
   return n.toLocaleString('en-US') + '₮'
 }
+
+export function formatYuan(value: number) {
+  return '¥' + (Number(value) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
+}
+
+// "2026-11-18" → "2026.11.18" (mn) or "18 Nov 2026" (en)
+export function formatDay(day: string | null | undefined, lang: Lang) {
+  if (!day) return '—'
+  const [y, m, d] = day.split('-').map(Number)
+  if (!y || !m || !d) return day
+  return lang === 'mn' ? `${y}.${pad(m)}.${pad(d)}` : `${d} ${EN_MONTHS[m - 1]} ${y}`
+}
+
+// Only real web links may become clickable (never "javascript:" and the like).
+export function safeUrl(url: string | null | undefined) {
+  return url && /^https?:\/\//i.test(url.trim()) ? url.trim() : null
+}

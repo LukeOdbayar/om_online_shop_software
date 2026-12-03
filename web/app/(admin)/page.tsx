@@ -1,4 +1,6 @@
 // Dashboard: the first page after login.
+import { Suspense } from 'react'
+import PageLoading from '../../components/page-loading'
 import Link from 'next/link'
 import type { AuditEntry, Summary } from '../../lib/api'
 import { apiGet, can, getMe } from '../../lib/session'
@@ -7,7 +9,7 @@ import { makeT } from '../../lib/i18n'
 import { formatDateTime, formatToday } from '../../lib/format'
 import { actionLabel, entryName, tableLabel, whoLabel } from '../../lib/audit-text'
 
-export default async function DashboardPage() {
+async function DashboardContent() {
   const [me, lang] = await Promise.all([getMe(), getLang()])
   const t = makeT(lang)
 
@@ -98,5 +100,14 @@ export default async function DashboardPage() {
         )}
       </div>
     </>
+  )
+}
+
+// The data loads inside Suspense, so the page frame shows at once.
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <DashboardContent />
+    </Suspense>
   )
 }
