@@ -46,16 +46,23 @@ func RequireAuth(t *Tokens) func(http.Handler) http.Handler {
 // Require lets the request through only if the user has the permission,
 // for example Require("products:write", handler).
 func Require(perm string, next http.Handler) http.Handler {
+	return RequireAny([]string{perm}, next)
+}
+
+// RequireAny lets the request through if the user has at least one of the permissions.
+func RequireAny(perms []string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, ok := ClaimsFrom(r.Context())
 		if !ok {
 			httpx.WriteError(w, r, httpx.ErrUnauthorized)
 			return
 		}
-		if !c.Has(perm) {
-			httpx.WriteError(w, r, httpx.ErrForbidden)
-			return
+		for _, p := range perms {
+			if c.Has(p) {
+				next.ServeHTTP(w, r)
+				return
+			}
 		}
-		next.ServeHTTP(w, r)
+		httpx.WriteError(w, r, httpx.ErrForbidden)
 	})
 }

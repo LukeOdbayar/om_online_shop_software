@@ -1,12 +1,22 @@
 'use client'
-// The login form people see. Checks the boxes first, then calls the login action.
+// The login form. Checks the boxes first, then calls the login action.
 import { useState, useTransition, type FormEvent } from 'react'
 import Link from 'next/link'
 import { login } from './actions'
+import { useT } from '../../lib/i18n/client'
+import type { Key } from '../../lib/i18n'
 
-type Errors = { email?: string; password?: string; form?: string }
+type Errors = { email?: Key; password?: Key; form?: Key }
 
-export default function LoginForm() {
+const LOGIN_ERRORS: Record<string, Key> = {
+  bad_login: 'login.err.bad_login',
+  locked: 'login.err.locked',
+  missing: 'login.err.password',
+  no_server: 'err.no_server',
+}
+
+export default function LoginForm({ idle }: { idle: boolean }) {
+  const t = useT()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
@@ -17,31 +27,32 @@ export default function LoginForm() {
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const next: Errors = {}
-    if (!email.trim()) next.email = 'Имэйлээ оруулна уу'
-    else if (!email.includes('@')) next.email = 'Имэйл хаяг буруу байна'
-    if (!password) next.password = 'Нууц үгээ оруулна уу'
+    if (!email.trim()) next.email = 'login.err.email'
+    else if (!email.includes('@')) next.email = 'login.err.emailBad'
+    if (!password) next.password = 'login.err.password'
     setErrors(next)
     if (next.email || next.password) return
 
     startTransition(async () => {
       const res = await login({ email, password, keep })
-      if (res?.error) setErrors({ form: res.error })
+      if (res?.error) setErrors({ form: LOGIN_ERRORS[res.error] ?? 'err.error' })
     })
   }
 
   return (
     <form className="card" onSubmit={onSubmit} noValidate>
-      <h1 className="title">Нэвтрэх</h1>
+      <h1 className="title">{t('login.title')}</h1>
 
+      {idle && !errors.form && <div className="notice">{t('login.idle')}</div>}
       {errors.form && (
         <div className="alert" role="alert">
-          {errors.form}
+          {t(errors.form)}
         </div>
       )}
 
       <div className="field">
         <label htmlFor="email" className="label">
-          Имэйл
+          {t('login.email')}
         </label>
         <input
           id="email"
@@ -58,14 +69,14 @@ export default function LoginForm() {
         />
         {errors.email && (
           <p id="email-error" className="field-error">
-            {errors.email}
+            {t(errors.email)}
           </p>
         )}
       </div>
 
       <div className="field">
         <label htmlFor="password" className="label">
-          Нууц үг
+          {t('login.password')}
         </label>
         <div className={errors.password ? 'pw bad' : 'pw'}>
           <input
@@ -84,14 +95,14 @@ export default function LoginForm() {
             type="button"
             className="pw-toggle"
             onClick={() => setShowPw((v) => !v)}
-            aria-label={showPw ? 'Нууц үгийг нуух' : 'Нууц үгийг харуулах'}
+            aria-label={showPw ? t('login.hideLabel') : t('login.showLabel')}
           >
-            {showPw ? 'Нуух' : 'Харуулах'}
+            {showPw ? t('login.hide') : t('login.show')}
           </button>
         </div>
         {errors.password && (
           <p id="password-error" className="field-error">
-            {errors.password}
+            {t(errors.password)}
           </p>
         )}
       </div>
@@ -99,15 +110,15 @@ export default function LoginForm() {
       <div className="row">
         <label className="check">
           <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-          Намайг сана
+          {t('login.keep')}
         </label>
         <Link href="/forgot-password" className="link">
-          Нууц үгээ мартсан уу?
+          {t('login.forgot')}
         </Link>
       </div>
 
       <button type="submit" className="btn btn-primary" disabled={pending}>
-        {pending ? 'Нэвтэрч байна…' : 'Нэвтрэх'}
+        {pending ? t('login.busy') : t('login.submit')}
       </button>
     </form>
   )

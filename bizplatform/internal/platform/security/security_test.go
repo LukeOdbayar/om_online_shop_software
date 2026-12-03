@@ -75,3 +75,23 @@ func TestRefreshToken(t *testing.T) {
 		t.Fatal("refresh token hash mismatch")
 	}
 }
+
+func TestTempPassword(t *testing.T) {
+	seen := map[string]bool{}
+	for range 50 {
+		pw, err := NewTempPassword()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(pw) != 14 || pw[4] != '-' || pw[9] != '-' {
+			t.Fatalf("bad shape: %q", pw)
+		}
+		if strings.ContainsAny(pw, "01ilo") {
+			t.Fatalf("has look-alike letters: %q", pw)
+		}
+		if seen[pw] {
+			t.Fatalf("repeated: %q", pw)
+		}
+		seen[pw] = true
+	}
+}

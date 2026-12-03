@@ -15,11 +15,13 @@ import (
 
 	"bizplatform/internal/audit"
 	"bizplatform/internal/auth"
+	"bizplatform/internal/dashboard"
 	"bizplatform/internal/platform/config"
 	"bizplatform/internal/platform/db"
 	"bizplatform/internal/platform/httpx"
 	"bizplatform/internal/platform/security"
 	"bizplatform/internal/product"
+	"bizplatform/internal/settings"
 	"bizplatform/migrations"
 )
 
@@ -54,7 +56,8 @@ func run(log *slog.Logger) error {
 	tokens := security.NewTokens(cfg.JWTSecret)
 	requireAuth := security.RequireAuth(tokens)
 
-	authSvc := auth.NewService(auth.NewRepo(database), tokens, cfg.AccessTTL, cfg.RefreshTTL)
+	settingsRepo := settings.NewRepo(database)
+	authSvc := auth.NewService(auth.NewRepo(database), settingsRepo, tokens, cfg.AccessTTL, cfg.RefreshTTL)
 	if err := authSvc.BootstrapOwner(ctx, cfg.AdminEmail, cfg.AdminPassword); err != nil {
 		return err
 	}
@@ -71,6 +74,8 @@ func run(log *slog.Logger) error {
 	auth.NewHandler(authSvc).Routes(mux, requireAuth)
 	product.NewHandler(product.NewRepo(database)).Routes(mux, requireAuth)
 	audit.NewHandler(database).Routes(mux, requireAuth)
+	settings.NewHandler(settingsRepo).Routes(mux, requireAuth)
+	dashboard.NewHandler(database).Routes(mux, requireAuth)
 
 	handler := httpx.Chain(mux,
 		httpx.RequestID,

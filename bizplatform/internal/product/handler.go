@@ -20,6 +20,9 @@ func (h *Handler) Routes(mux *http.ServeMux, requireAuth func(http.Handler) http
 	write := func(f httpx.HandlerFunc) http.Handler {
 		return requireAuth(security.Require("products:write", httpx.Handle(f)))
 	}
+	remove := func(f httpx.HandlerFunc) http.Handler {
+		return requireAuth(security.Require("products:delete", httpx.Handle(f)))
+	}
 
 	mux.Handle("GET /api/v1/product-categories", read(h.listCategories))
 	mux.Handle("POST /api/v1/product-categories", write(h.createCategory))
@@ -28,7 +31,7 @@ func (h *Handler) Routes(mux *http.ServeMux, requireAuth func(http.Handler) http
 	mux.Handle("GET /api/v1/products/{code}", read(h.get))
 	mux.Handle("POST /api/v1/products", write(h.create))
 	mux.Handle("PATCH /api/v1/products/{code}", write(h.update))
-	mux.Handle("DELETE /api/v1/products/{code}", write(h.delete))
+	mux.Handle("DELETE /api/v1/products/{code}", remove(h.delete))
 }
 
 // GET /api/v1/products?category=C-01&cursor=P-050&limit=50

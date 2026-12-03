@@ -67,6 +67,24 @@ func NewRefreshToken() (token, hash string, err error) {
 	return token, HashToken(token), nil
 }
 
+// NewTempPassword makes an easy-to-read password like "k7mq-p3xa-w9re".
+// No look-alike letters (0/o, 1/l/i), so it can be read out loud or written down.
+func NewTempPassword() (string, error) {
+	const alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+	b := make([]byte, 12)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	out := make([]byte, 0, 14)
+	for i, v := range b {
+		if i > 0 && i%4 == 0 {
+			out = append(out, '-')
+		}
+		out = append(out, alphabet[int(v)%len(alphabet)])
+	}
+	return string(out), nil
+}
+
 func HashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
