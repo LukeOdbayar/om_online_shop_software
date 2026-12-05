@@ -8,7 +8,7 @@ import { useLang, useT } from '../../../../lib/i18n/client'
 import { formatDay, formatMoney, formatYuan, safeUrl } from '../../../../lib/format'
 import { orderCosts } from '../../../../lib/order-cost'
 import { NEXT_BUTTON, STATUSES, statusKey } from '../../../../lib/orders'
-import { useToast } from '../../../../components/ui'
+import { CopyText, useToast } from '../../../../components/ui'
 import { advanceOrder, receiveOrder, saveCosts, type OrderCosts } from '../actions'
 
 type Props = { initial: Order; cargo: Cargo[]; canEdit: boolean }
@@ -292,11 +292,15 @@ export default function OrderView({ initial, cargo, canEdit }: Props) {
               <div className="facts">
                 <div>
                   <div className="muted small">{t('co.cargo.cn')}</div>
-                  <div className="strong">{chosenCargo.address_cn || t('common.empty')}</div>
+                  <CopyText text={chosenCargo.address_cn} />
+                </div>
+                <div>
+                  <div className="muted small">{t('co.cargo.cnLatin')}</div>
+                  <CopyText text={chosenCargo.address_cn_latin} />
                 </div>
                 <div>
                   <div className="muted small">{t('co.cargo.mn')}</div>
-                  <div className="strong">{chosenCargo.address_mn || t('common.empty')}</div>
+                  <CopyText text={chosenCargo.address_mn} />
                 </div>
                 <div>
                   <div className="muted small">{t('co.cargo.contact')}</div>

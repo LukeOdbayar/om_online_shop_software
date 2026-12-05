@@ -554,6 +554,10 @@ tr.top td { vertical-align: top; }
 
 /* Facts (label over value) */
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 20px; padding: 14px 16px; background: #f8fafc; border-radius: 14px; }
+.copy-text { display: flex; align-items: flex-start; gap: 10px; }
+.copy-text-value { flex: 1; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.copy-text .btn { flex-shrink: 0; }
+.pre-line { white-space: pre-line; overflow-wrap: anywhere; }
 .facts.four { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 
 /* New order items */

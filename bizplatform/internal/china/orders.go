@@ -45,6 +45,7 @@ type Order struct {
 	CargoContact      string  `json:"cargo_contact"`
 	CargoAddressMN    string  `json:"cargo_address_mn"`
 	CargoAddressCN    string  `json:"cargo_address_cn"`
+	CargoAddressLatin string  `json:"cargo_address_cn_latin"`
 	YuanRate          float64 `json:"yuan_rate"`
 	ChinaShippingYuan float64 `json:"china_shipping_yuan"`
 	BankFee           int64   `json:"bank_fee"`
@@ -164,10 +165,10 @@ type queryer interface {
 func loadOrder(ctx context.Context, q queryer, id string) (Order, error) {
 	var o Order
 	var ordered, shipped, cargoOn, arrived, stocked sql.NullTime
-	var cargoID, cargoName, cargoContact, cargoMN, cargoCN sql.NullString
+	var cargoID, cargoName, cargoContact, cargoMN, cargoCN, cargoLatin sql.NullString
 	err := q.QueryRowContext(ctx, `
 		SELECT o.id, o.code, o.status, o.ordered_on, o.shipped_on, o.cargo_on, o.arrived_on, o.stocked_on,
-		       s.id, s.name, s.platform, s.link, c.id, c.name, c.contact, c.address_mn, c.address_cn,
+		       s.id, s.name, s.platform, s.link, c.id, c.name, c.contact, c.address_mn, c.address_cn, c.address_cn_latin,
 		       o.yuan_rate::float8, o.china_shipping_yuan::float8, o.bank_fee, o.card_fee_pct::float8,
 		       o.cargo_kg::float8, o.cargo_price_per_kg, o.customs, o.tracking_no, o.notes
 		FROM china_orders o
@@ -175,7 +176,7 @@ func loadOrder(ctx context.Context, q queryer, id string) (Order, error) {
 		LEFT JOIN cargo_companies c ON c.id = o.cargo_id
 		WHERE o.id = $1 AND o.deleted_at IS NULL`, id).Scan(
 		&o.ID, &o.Code, &o.Status, &ordered, &shipped, &cargoOn, &arrived, &stocked,
-		&o.StoreID, &o.StoreName, &o.Platform, &o.StoreLink, &cargoID, &cargoName, &cargoContact, &cargoMN, &cargoCN,
+		&o.StoreID, &o.StoreName, &o.Platform, &o.StoreLink, &cargoID, &cargoName, &cargoContact, &cargoMN, &cargoCN, &cargoLatin,
 		&o.YuanRate, &o.ChinaShippingYuan, &o.BankFee, &o.CardFeePct,
 		&o.CargoKg, &o.CargoPricePerKg, &o.Customs, &o.TrackingNo, &o.Notes)
 	if err == sql.ErrNoRows {
@@ -191,6 +192,7 @@ func loadOrder(ctx context.Context, q queryer, id string) (Order, error) {
 	if cargoID.Valid {
 		o.CargoID = &cargoID.String
 		o.CargoName, o.CargoContact, o.CargoAddressMN, o.CargoAddressCN = cargoName.String, cargoContact.String, cargoMN.String, cargoCN.String
+		o.CargoAddressLatin = cargoLatin.String
 	}
 
 	rows, err := q.QueryContext(ctx, `

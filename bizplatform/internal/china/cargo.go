@@ -15,7 +15,8 @@ type Cargo struct {
 	Name            string   `json:"name"`
 	Contact         string   `json:"contact"`
 	AddressMN       string   `json:"address_mn"`
-	AddressCN       string   `json:"address_cn"`
+	AddressCN       string   `json:"address_cn"`       // in Chinese characters
+	AddressCNLatin  string   `json:"address_cn_latin"` // the same, in Latin letters (pinyin)
 	PromisedDays    string   `json:"promised_days"`
 	DeliversDornod  bool     `json:"delivers_dornod"`
 	CustomsIncluded bool     `json:"customs_included"`
@@ -40,6 +41,7 @@ type cargoInput struct {
 	Contact         string `json:"contact"`
 	AddressMN       string `json:"address_mn"`
 	AddressCN       string `json:"address_cn"`
+	AddressCNLatin  string `json:"address_cn_latin"`
 	PromisedDays    string `json:"promised_days"`
 	DeliversDornod  bool   `json:"delivers_dornod"`
 	CustomsIncluded bool   `json:"customs_included"`
@@ -50,6 +52,7 @@ type cargoInput struct {
 func (in *cargoInput) check() error {
 	in.Name, in.Contact = clean(in.Name, 120), clean(in.Contact, 200)
 	in.AddressMN, in.AddressCN = clean(in.AddressMN, 500), clean(in.AddressCN, 500)
+	in.AddressCNLatin = clean(in.AddressCNLatin, 500)
 	in.PromisedDays, in.Notes = clean(in.PromisedDays, 20), clean(in.Notes, 1000)
 	if in.Name == "" {
 		return httpx.BadRequest("Enter the cargo name")
@@ -65,7 +68,7 @@ var (
 func (h *Handler) loadCargo(r *http.Request, onlyID string) ([]Cargo, error) {
 	ctx := r.Context()
 	rows, err := h.db.QueryContext(ctx, `
-		SELECT c.id, c.code, c.name, c.contact, c.address_mn, c.address_cn, c.promised_days,
+		SELECT c.id, c.code, c.name, c.contact, c.address_mn, c.address_cn, c.address_cn_latin, c.promised_days,
 		       c.delivers_dornod, c.customs_included, c.pays_sellers, c.notes,
 		       COALESCE(o.cnt, 0), COALESCE(o.paid, 0), d.avg_days
 		FROM cargo_companies c
@@ -86,7 +89,7 @@ func (h *Handler) loadCargo(r *http.Request, onlyID string) ([]Cargo, error) {
 	for rows.Next() {
 		var c Cargo
 		var avg sql.NullFloat64
-		if err := rows.Scan(&c.ID, &c.Code, &c.Name, &c.Contact, &c.AddressMN, &c.AddressCN, &c.PromisedDays,
+		if err := rows.Scan(&c.ID, &c.Code, &c.Name, &c.Contact, &c.AddressMN, &c.AddressCN, &c.AddressCNLatin, &c.PromisedDays,
 			&c.DeliversDornod, &c.CustomsIncluded, &c.PaysSellers, &c.Notes, &c.Orders, &c.Paid, &avg); err != nil {
 			return nil, err
 		}
@@ -156,10 +159,10 @@ func (h *Handler) createCargo(w http.ResponseWriter, r *http.Request) error {
 	var id string
 	err := h.db.Tx(r.Context(), actor(r), func(tx *sql.Tx) error {
 		return tx.QueryRowContext(r.Context(), `
-			INSERT INTO cargo_companies (name, contact, address_mn, address_cn, promised_days,
+			INSERT INTO cargo_companies (name, contact, address_mn, address_cn, address_cn_latin, promised_days,
 			                             delivers_dornod, customs_included, pays_sellers, notes)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-			in.Name, in.Contact, in.AddressMN, in.AddressCN, in.PromisedDays,
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+			in.Name, in.Contact, in.AddressMN, in.AddressCN, in.AddressCNLatin, in.PromisedDays,
 			in.DeliversDornod, in.CustomsIncluded, in.PaysSellers, in.Notes).Scan(&id)
 	})
 	if err != nil {
@@ -182,10 +185,10 @@ func (h *Handler) updateCargo(w http.ResponseWriter, r *http.Request) error {
 	}
 	err = h.db.Tx(r.Context(), actor(r), func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(r.Context(), `
-			UPDATE cargo_companies SET name = $2, contact = $3, address_mn = $4, address_cn = $5, promised_days = $6,
-			       delivers_dornod = $7, customs_included = $8, pays_sellers = $9, notes = $10
+			UPDATE cargo_companies SET name = $2, contact = $3, address_mn = $4, address_cn = $5, address_cn_latin = $6,
+			       promised_days = $7, delivers_dornod = $8, customs_included = $9, pays_sellers = $10, notes = $11
 			WHERE id = $1 AND deleted_at IS NULL`,
-			id, in.Name, in.Contact, in.AddressMN, in.AddressCN, in.PromisedDays,
+			id, in.Name, in.Contact, in.AddressMN, in.AddressCN, in.AddressCNLatin, in.PromisedDays,
 			in.DeliversDornod, in.CustomsIncluded, in.PaysSellers, in.Notes)
 		if err != nil {
 			return err

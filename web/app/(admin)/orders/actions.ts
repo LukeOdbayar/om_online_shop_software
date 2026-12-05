@@ -79,6 +79,7 @@ export type CargoForm = {
   contact: string
   address_mn: string
   address_cn: string
+  address_cn_latin: string
   promised_days: string
   delivers_dornod: boolean
   customs_included: boolean

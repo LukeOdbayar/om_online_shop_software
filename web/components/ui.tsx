@@ -1,5 +1,5 @@
 'use client'
-// Small pieces used on many pages: page title, pop-up window, toast message.
+// Small pieces used on many pages: page title, pop-up window, toast message, copyable text.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useT } from '../lib/i18n/client'
 
@@ -28,6 +28,35 @@ export function Modal({ title, children, alert }: { title: string; children: Rea
         <h2>{title}</h2>
         {children}
       </div>
+    </div>
+  )
+}
+
+// CopyText: a long text (like an address) with a button that copies it.
+export function CopyText({ text }: { text: string }) {
+  const t = useT()
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current)
+  }, [])
+  if (!text) return <div className="strong">{t('common.empty')}</div>
+  function copy() {
+    navigator.clipboard
+      ?.writeText(text)
+      .then(() => {
+        setCopied(true)
+        if (timer.current) clearTimeout(timer.current)
+        timer.current = setTimeout(() => setCopied(false), 2000)
+      })
+      .catch(() => {})
+  }
+  return (
+    <div className="copy-text">
+      <div className="strong copy-text-value">{text}</div>
+      <button type="button" className="btn btn-outline btn-sm" onClick={copy}>
+        {copied ? t('common.copied') : t('common.copy')}
+      </button>
     </div>
   )
 }

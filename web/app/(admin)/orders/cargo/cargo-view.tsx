@@ -5,7 +5,7 @@ import type { Cargo } from '../../../../lib/api'
 import { errorText, type Key } from '../../../../lib/i18n'
 import { useT } from '../../../../lib/i18n/client'
 import { formatMoney } from '../../../../lib/format'
-import { Modal, PageHead, useToast } from '../../../../components/ui'
+import { CopyText, Modal, PageHead, useToast } from '../../../../components/ui'
 import { ORDER_TABS, SectionTabs } from '../../../../components/section-tabs'
 import { addPrice, removePrice, saveCargo, type CargoForm } from '../actions'
 
@@ -13,7 +13,7 @@ const GOODS = ['General', 'Electronics', 'Batteries', 'Fragile', 'Large / bulky'
 const CHARGED = ['per kg', 'per m³', 'per item', 'minimum charge']
 const goodsKey = (g: string) => `cg.goods.${g}` as Key
 const byKey = (b: string) => `cg.by.${b}` as Key
-const blank: CargoForm = { name: '', contact: '', address_mn: '', address_cn: '', promised_days: '', delivers_dornod: true, customs_included: false, pays_sellers: false, notes: '' }
+const blank: CargoForm = { name: '', contact: '', address_mn: '', address_cn: '', address_cn_latin: '', promised_days: '', delivers_dornod: true, customs_included: false, pays_sellers: false, notes: '' }
 
 // Price for this weight and kind of goods, or null if the cargo does not carry it / has no price.
 function quote(c: Cargo, kg: number, goods: string): number | 'no' | null {
@@ -46,7 +46,7 @@ export default function CargoView({ initial, canEdit }: { initial: Cargo[]; canE
   const replace = (c: Cargo) => setList((l) => (l.some((x) => x.id === c.id) ? l.map((x) => (x.id === c.id ? c : x)) : [...l, c]))
 
   function openCargo(c: Cargo | null) {
-    setForm(c ? { name: c.name, contact: c.contact, address_mn: c.address_mn, address_cn: c.address_cn, promised_days: c.promised_days, delivers_dornod: c.delivers_dornod, customs_included: c.customs_included, pays_sellers: c.pays_sellers, notes: c.notes } : blank)
+    setForm(c ? { name: c.name, contact: c.contact, address_mn: c.address_mn, address_cn: c.address_cn, address_cn_latin: c.address_cn_latin ?? '', promised_days: c.promised_days, delivers_dornod: c.delivers_dornod, customs_included: c.customs_included, pays_sellers: c.pays_sellers, notes: c.notes } : blank)
     setError('')
     setEditing(c ? c.id : null)
   }
@@ -184,13 +184,23 @@ export default function CargoView({ initial, canEdit }: { initial: Cargo[]; canE
           <div className="facts">
             <div>
               <div className="muted small">{t('cg.cn')}</div>
-              <div className="strong">{c.address_cn || t('common.empty')}</div>
+              <CopyText text={c.address_cn} />
+            </div>
+            <div>
+              <div className="muted small">{t('cg.cnLatin')}</div>
+              <CopyText text={c.address_cn_latin} />
             </div>
             <div>
               <div className="muted small">{t('cg.mn')}</div>
-              <div className="strong">{c.address_mn || t('common.empty')}</div>
+              <CopyText text={c.address_mn} />
             </div>
           </div>
+          {c.notes && (
+            <div>
+              <div className="muted small">{t('common.notes')}</div>
+              <div className="pre-line">{c.notes}</div>
+            </div>
+          )}
           <div className="table-wrap">
             <table className="table">
               <thead>
@@ -314,24 +324,30 @@ export default function CargoView({ initial, canEdit }: { initial: Cargo[]; canE
             )}
             {(
               [
-                ['name', 'cg.form.name'],
-                ['contact', 'cg.form.contact'],
-                ['address_mn', 'cg.form.mn'],
-                ['address_cn', 'cg.form.cn'],
-                ['promised_days', 'cg.form.days'],
+                ['name', 'cg.form.name', 1],
+                ['contact', 'cg.form.contact', 1],
+                ['address_cn', 'cg.form.cn', 3],
+                ['address_cn_latin', 'cg.form.cnLatin', 3],
+                ['address_mn', 'cg.form.mn', 2],
+                ['promised_days', 'cg.form.days', 1],
+                ['notes', 'common.notes', 3],
               ] as const
-            ).map(([key, label]) => (
+            ).map(([key, label, rows]) => (
               <div className="field" key={key}>
                 <label htmlFor={`c-${key}`} className="label">
                   {t(label)}
                 </label>
-                <input
-                  id={`c-${key}`}
-                  className="input"
-                  placeholder={key === 'promised_days' ? t('cg.form.daysPh') : undefined}
-                  value={form[key]}
-                  onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-                />
+                {rows > 1 ? (
+                  <textarea id={`c-${key}`} rows={rows} className="input textarea" value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+                ) : (
+                  <input
+                    id={`c-${key}`}
+                    className="input"
+                    placeholder={key === 'promised_days' ? t('cg.form.daysPh') : undefined}
+                    value={form[key]}
+                    onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                  />
+                )}
               </div>
             ))}
             {(

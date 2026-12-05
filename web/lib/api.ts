@@ -131,6 +131,7 @@ export type Cargo = {
   contact: string
   address_mn: string
   address_cn: string
+  address_cn_latin: string
   promised_days: string
   delivers_dornod: boolean
   customs_included: boolean
@@ -187,6 +188,7 @@ export type Order = {
   cargo_contact: string
   cargo_address_mn: string
   cargo_address_cn: string
+  cargo_address_cn_latin: string
   yuan_rate: number
   china_shipping_yuan: number
   bank_fee: number
