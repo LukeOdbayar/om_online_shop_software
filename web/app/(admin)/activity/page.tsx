@@ -2,7 +2,7 @@
 import { Suspense } from 'react'
 import PageLoading from '../../../components/page-loading'
 import Link from 'next/link'
-import type { AuditEntry, Role, User } from '../../../lib/api'
+import type { AuditEntry, MoneyLists, Role, User } from '../../../lib/api'
 import { apiGet, can, getMe } from '../../../lib/session'
 import { getLang } from '../../../lib/i18n/server'
 import { makeT } from '../../../lib/i18n'
@@ -13,7 +13,7 @@ import { NoAccess } from '../../../components/ui'
 
 type Search = { person?: string; area?: string; when?: string; before?: string }
 
-const AREAS = ['users', 'roles', 'products', 'product_categories', 'company_settings']
+const AREAS = ['users', 'roles', 'products', 'product_categories', 'sales', 'sale_payments', 'customers', 'expenses', 'monthly_bills', 'other_income', 'company_settings']
 const PAGE = 50
 
 async function ActivityContent({ searchParams }: { searchParams: Promise<Search> }) {
@@ -34,13 +34,16 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<Search>
   if (sp.before) q.set('before', sp.before)
 
   const canUsers = can(me, 'users:read')
-  const [log, users, roles] = await Promise.all([
+  const [log, users, roles, money] = await Promise.all([
     apiGet<{ items: AuditEntry[] }>(`/api/v1/audit?${q}`),
     canUsers ? apiGet<{ items: User[] }>('/api/v1/users') : null,
     canUsers || can(me, 'roles:read') ? apiGet<{ items: Role[] }>('/api/v1/roles') : null,
+    can(me, 'money:read') ? apiGet<MoneyLists>('/api/v1/money/settings') : null,
   ])
-  const roleNames: Record<string, string> = {}
-  for (const r of roles?.items ?? []) roleNames[r.code] = roleName(r, t)
+  // Role codes and account / type ids → the names people know.
+  const names: Record<string, string> = {}
+  for (const r of roles?.items ?? []) names[r.code] = roleName(r, t)
+  if (money) for (const c of [...money.accounts, ...money.expense_types, ...money.income_types]) names[c.id] = c.name
 
   const items = log.items
   const olderLink = new URLSearchParams({ person, area, when, before: String(items[items.length - 1]?.id ?? '') })
@@ -105,7 +108,7 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<Search>
         {items.length === 0 && <p className="empty">{t('act.none')}</p>}
         <ul className="plain-list">
           {items.map((e) => {
-            const rows = diffRows(e, t, lang, roleNames)
+            const rows = diffRows(e, t, lang, names)
             return (
               <li key={e.id} className="log-row">
                 <details>

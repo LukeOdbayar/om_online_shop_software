@@ -28,6 +28,9 @@ type Settings struct {
 	MinPasswordLength int    `json:"min_password_length"` // 8, 10 or 12
 	Lockout           bool   `json:"lockout"`             // 5 wrong passwords → wait 15 minutes
 	FastLogin         bool   `json:"fast_login"`          // fingerprint / face in the phone app
+	ShopName          string `json:"shop_name"`           // on the receipt; empty = the company name
+	ShopAddress       string `json:"shop_address"`        // empty = the company address
+	ShopPhone         string `json:"shop_phone"`          // empty = the company phone
 }
 
 // Defaults are used only if the row can't be read.
@@ -38,13 +41,15 @@ type Repo struct{ db *db.DB }
 func NewRepo(d *db.DB) *Repo { return &Repo{db: d} }
 
 const cols = `company_name, register_number, phone, email, address, bank_name, bank_account,
-	vat_payer, idle_minutes, keep_days, min_password_length, lockout, fast_login`
+	vat_payer, idle_minutes, keep_days, min_password_length, lockout, fast_login,
+	shop_name, shop_address, shop_phone`
 
 func (r *Repo) Get(ctx context.Context) (Settings, error) {
 	var s Settings
 	err := r.db.QueryRowContext(ctx, `SELECT `+cols+` FROM company_settings ORDER BY created_at LIMIT 1`).Scan(
 		&s.CompanyName, &s.RegisterNumber, &s.Phone, &s.Email, &s.Address, &s.BankName, &s.BankAccount,
-		&s.VATPayer, &s.IdleMinutes, &s.KeepDays, &s.MinPasswordLength, &s.Lockout, &s.FastLogin)
+		&s.VATPayer, &s.IdleMinutes, &s.KeepDays, &s.MinPasswordLength, &s.Lockout, &s.FastLogin,
+		&s.ShopName, &s.ShopAddress, &s.ShopPhone)
 	if err == sql.ErrNoRows {
 		return Defaults, nil
 	}
@@ -57,10 +62,12 @@ func (r *Repo) Update(ctx context.Context, actorID string, s Settings) error {
 			UPDATE company_settings SET
 			  company_name = $1, register_number = $2, phone = $3, email = $4, address = $5,
 			  bank_name = $6, bank_account = $7, vat_payer = $8, idle_minutes = $9, keep_days = $10,
-			  min_password_length = $11, lockout = $12, fast_login = $13
+			  min_password_length = $11, lockout = $12, fast_login = $13,
+			  shop_name = $14, shop_address = $15, shop_phone = $16
 			WHERE id = (SELECT id FROM company_settings ORDER BY created_at LIMIT 1)`,
 			s.CompanyName, s.RegisterNumber, s.Phone, s.Email, s.Address, s.BankName, s.BankAccount,
-			s.VATPayer, s.IdleMinutes, s.KeepDays, s.MinPasswordLength, s.Lockout, s.FastLogin)
+			s.VATPayer, s.IdleMinutes, s.KeepDays, s.MinPasswordLength, s.Lockout, s.FastLogin,
+			s.ShopName, s.ShopAddress, s.ShopPhone)
 		return err
 	})
 }
@@ -89,7 +96,8 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.Decode(r, &s); err != nil {
 		return err
 	}
-	for _, f := range []*string{&s.CompanyName, &s.RegisterNumber, &s.Phone, &s.Email, &s.Address, &s.BankName, &s.BankAccount} {
+	for _, f := range []*string{&s.CompanyName, &s.RegisterNumber, &s.Phone, &s.Email, &s.Address, &s.BankName, &s.BankAccount,
+		&s.ShopName, &s.ShopAddress, &s.ShopPhone} {
 		*f = strings.TrimSpace(*f)
 		if len(*f) > 300 {
 			return httpx.BadRequest("A field is too long")

@@ -43,3 +43,17 @@ export const PRODUCT_TABS: Tab[] = [
   { href: '/products', label: 'nav.productsTab' },
   { href: '/products/categories', label: 'nav.categoriesTab' },
 ]
+
+export const MONEY_TABS: Tab[] = [
+  { href: '/profit', label: 'nav.profit' },
+  { href: '/expenses', label: 'nav.expenses' },
+  { href: '/other-income', label: 'nav.income' },
+]
+
+// Only the pages this person may open.
+export function salesTabs(canSales: boolean, canCustomers: boolean): Tab[] {
+  return [
+    ...(canSales ? [{ href: '/sales', label: 'nav.sales' } as Tab] : []),
+    ...(canCustomers ? [{ href: '/customers', label: 'nav.customers' } as Tab] : []),
+  ]
+}

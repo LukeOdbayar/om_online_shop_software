@@ -34,6 +34,12 @@ export default function ProductsView({ products, categories, canEdit }: { produc
   const t = useT()
   const toast = useToast()
   const [list, setList] = useState(products)
+  // Next.js keeps this page alive when you leave it, so take the new numbers (after a sale) when they come.
+  const [seen, setSeen] = useState(products)
+  if (seen !== products) {
+    setSeen(products)
+    setList(products)
+  }
   const [filter, setFilter] = useState<Filter>('all')
   const [cat, setCat] = useState('all')
   const [search, setSearch] = useState('')

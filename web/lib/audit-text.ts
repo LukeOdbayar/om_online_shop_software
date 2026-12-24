@@ -1,11 +1,17 @@
 // Turns a raw history row from the database into words people can read.
 import type { AuditEntry } from './api'
 import { isKey, type Key, type Lang, type T } from './i18n'
-import { formatDateTime, formatMoney } from './format'
+import { formatDateTime, formatDay, formatMoney } from './format'
 import { permissionLabel } from './perms'
+import { seedName } from './money'
 
 // Columns every table has; they are not interesting to show.
-const HIDDEN = new Set(['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'version', 'password_hash'])
+const HIDDEN = new Set(['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'version', 'password_hash', 'bill_id'])
+
+const MONEY = new Set(['sell_price', 'price', 'cost', 'total', 'amount'])
+const TIMES = new Set(['deleted_at', 'sold_at', 'paid_at'])
+const DAYS = new Set(['spent_on', 'received_on'])
+const CHOICES = new Set(['expense_type_id', 'income_type_id', 'account_id']) // shown by name, not by id
 
 type Json = Record<string, unknown>
 
@@ -30,9 +36,9 @@ export function entryName(e: AuditEntry, t: T) {
   if (e.action === 'LOGIN') return e.changed_by_name
   if (e.table === 'company_settings') return ''
   const row: Json = e.new ?? e.old ?? {}
-  for (const k of ['full_name', 'name', 'code', 'email']) {
+  for (const k of ['full_name', 'name', 'what', 'code', 'email']) {
     const v = row[k]
-    if (typeof v === 'string' && v) return v
+    if (typeof v === 'string' && v) return seedName(v, t)
   }
   return t('common.empty')
 }
@@ -48,15 +54,18 @@ function fieldLabel(key: string, t: T) {
   return isKey(k) ? t(k) : key
 }
 
-function show(key: string, value: unknown, t: T, lang: Lang, roleNames: Record<string, string>): string {
+function show(key: string, value: unknown, t: T, lang: Lang, names: Record<string, string>): string {
   if (value === null || value === undefined || value === '') return t('common.empty')
   if (typeof value === 'boolean') return value ? t('common.yes') : t('common.no')
-  if (key === 'sell_price') return formatMoney(value)
-  if (key === 'deleted_at' && typeof value === 'string') return formatDateTime(value, lang)
+  if (MONEY.has(key)) return formatMoney(value)
+  if (TIMES.has(key) && typeof value === 'string') return formatDateTime(value, lang)
+  if (DAYS.has(key)) return formatDay(String(value), lang)
+  if (CHOICES.has(key)) return names[String(value)] ? seedName(names[String(value)], t) : t('common.empty')
+  if (key === 'kind' && (value === 'cash' || value === 'bank')) return t(`ms.kind.${value}`)
   if (Array.isArray(value)) {
     if (value.length === 0) return t('common.empty')
     if (key === 'permissions') return value.map((v) => permissionLabel(String(v), t)).join(', ')
-    if (key === 'roles') return value.map((v) => roleNames[String(v)] ?? String(v)).join(', ')
+    if (key === 'roles') return value.map((v) => names[String(v)] ?? String(v)).join(', ')
     return value.join(', ')
   }
   if (typeof value === 'object') return JSON.stringify(value)
@@ -64,7 +73,7 @@ function show(key: string, value: unknown, t: T, lang: Lang, roleNames: Record<s
 }
 
 // Before → after, one row per changed field.
-export function diffRows(e: AuditEntry, t: T, lang: Lang, roleNames: Record<string, string>): DiffRow[] {
+export function diffRows(e: AuditEntry, t: T, lang: Lang, names: Record<string, string>): DiffRow[] {
   if (e.action === 'LOGIN') return []
   const before: Json = e.old ?? {}
   const after: Json = e.new ?? {}
@@ -83,15 +92,15 @@ export function diffRows(e: AuditEntry, t: T, lang: Lang, roleNames: Record<stri
       const added = b.filter((x) => !a.includes(x))
       rows.push({
         field: fieldLabel(key, t),
-        before: removed.length ? '− ' + show(key, removed, t, lang, roleNames) : t('common.empty'),
-        after: added.length ? '+ ' + show(key, added, t, lang, roleNames) : t('common.empty'),
+        before: removed.length ? '− ' + show(key, removed, t, lang, names) : t('common.empty'),
+        after: added.length ? '+ ' + show(key, added, t, lang, names) : t('common.empty'),
       })
       continue
     }
     rows.push({
       field: fieldLabel(key, t),
-      before: e.action === 'INSERT' ? t('common.empty') : show(key, a, t, lang, roleNames),
-      after: e.action === 'DELETE' ? t('common.empty') : show(key, b, t, lang, roleNames),
+      before: e.action === 'INSERT' ? t('common.empty') : show(key, a, t, lang, names),
+      after: e.action === 'DELETE' ? t('common.empty') : show(key, b, t, lang, names),
     })
   }
 

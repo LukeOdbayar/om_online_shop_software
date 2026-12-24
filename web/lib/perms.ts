@@ -12,13 +12,18 @@ export const AREAS: { id: string; label: Key; hint: Key; kinds: Kind[] }[] = [
   { id: 'sales', label: 'area.sales', hint: 'area.sales.hint', kinds: ['read', 'write', 'delete'] },
   { id: 'customers', label: 'area.customers', hint: 'area.customers.hint', kinds: ['read', 'write', 'delete'] },
   { id: 'services', label: 'area.services', hint: 'area.services.hint', kinds: ['read', 'write', 'delete'] },
-  { id: 'expenses', label: 'area.expenses', hint: 'area.expenses.hint', kinds: ['read', 'write', 'delete'] },
-  { id: 'reports', label: 'area.reports', hint: 'area.reports.hint', kinds: ['read'] },
+  { id: 'money', label: 'area.money', hint: 'area.money.hint', kinds: ['read', 'write'] },
   { id: 'users', label: 'area.users', hint: 'area.users.hint', kinds: ['read', 'write'] },
   { id: 'roles', label: 'area.roles', hint: 'area.roles.hint', kinds: ['read', 'write'] },
   { id: 'audit', label: 'area.audit', hint: 'area.audit.hint', kinds: ['read'] },
   { id: 'settings', label: 'area.settings', hint: 'area.settings.hint', kinds: ['read', 'write'] },
   { id: 'logs', label: 'area.logs', hint: 'area.logs.hint', kinds: ['read'] },
+]
+
+// No page uses these any more ("money" took their place); the names are for old rows in the activity log.
+const OLD_AREAS: { id: string; label: Key }[] = [
+  { id: 'expenses', label: 'area.expenses' },
+  { id: 'reports', label: 'area.reports' },
 ]
 
 const KIND_LABEL: Record<Kind, Key> = {
@@ -34,7 +39,7 @@ export function kindLabel(kind: Kind, t: T) {
 // "sales:write" → "Sales & invoices · Add & change"
 export function permissionLabel(code: string, t: T) {
   const [areaId, kind] = code.split(':')
-  const area = AREAS.find((a) => a.id === areaId)
+  const area = [...AREAS, ...OLD_AREAS].find((a) => a.id === areaId)
   if (!area || !(kind in KIND_LABEL)) return code
   return `${t(area.label)} · ${t(KIND_LABEL[kind as Kind])}`
 }

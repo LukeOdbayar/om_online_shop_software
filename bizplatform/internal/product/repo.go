@@ -123,7 +123,7 @@ func NextCode(ctx context.Context, tx *sql.Tx) (string, error) {
 		var taken bool
 		err := tx.QueryRowContext(ctx, `
 			SELECT c, EXISTS (SELECT 1 FROM products WHERE code = c AND deleted_at IS NULL)
-			FROM (SELECT 'P-' || lpad(nextval('product_code_seq')::text, 3, '0') AS c) x`).Scan(&code, &taken)
+			FROM (SELECT next_code('P-', 'product_code_seq', 3) AS c) x`).Scan(&code, &taken)
 		if err != nil {
 			return "", err
 		}
@@ -250,8 +250,9 @@ func (r *Repo) CreateCategory(ctx context.Context, actorID string, c Category) (
 	err := r.db.Tx(ctx, actorID, func(tx *sql.Tx) error {
 		if c.Code == "" {
 			if err := tx.QueryRowContext(ctx, `
-				SELECT 'C-' || lpad((COALESCE(max(substring(code FROM '^C-(\d+)$')::int), 0) + 1)::text, 2, '0')
-				FROM product_categories`).Scan(&c.Code); err != nil {
+				SELECT 'C-' || lpad(n, greatest(2, length(n)), '0')
+				FROM (SELECT (COALESCE(max(substring(code FROM '^C-(\d+)$')::int), 0) + 1)::text AS n
+				      FROM product_categories) x`).Scan(&c.Code); err != nil {
 				return err
 			}
 		}

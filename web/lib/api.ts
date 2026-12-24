@@ -51,6 +51,9 @@ export type Settings = {
   bank_name: string
   bank_account: string
   vat_payer: boolean
+  shop_name: string // on the receipt; empty = the company name
+  shop_address: string
+  shop_phone: string
   idle_minutes: number
   keep_days: number
   min_password_length: number
@@ -74,13 +77,14 @@ export class ApiError extends Error {
 
 export async function apiCall<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
   const headers: Record<string, string> = {}
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const isForm = body instanceof FormData // a file: fetch sets the content type itself
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   if (token) headers['Authorization'] = `Bearer ${token}`
 
   const res = await fetch(API_URL + path, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: isForm ? body : body === undefined ? undefined : JSON.stringify(body),
     cache: 'no-store',
     signal: AbortSignal.timeout(10_000),
   })
@@ -254,6 +258,8 @@ export type StockMove = {
   note: string
   order_id: string | null
   order_code: string | null
+  sale_id: string | null
+  sale_code: string | null
   who: string
 }
 
@@ -273,3 +279,151 @@ export type ProductHistory = {
   }[]
   tests: { code: string; tested_on: string; tested: number; passed: number; tool: string; notes: string; order_code: string }[]
 }
+
+// ---------- Sales and customers ----------
+export type PayMethod = 'cash' | 'card' | 'transfer' | 'qpay'
+
+export type SaleRow = {
+  id: string
+  code: string // S-0001
+  sold_at: string
+  customer_id: string | null
+  customer_name: string | null // null = walk-in
+  seller: string
+  what: string
+  total: number
+  method: PayMethod
+  paid_by: PayMethod[] // every way it was really paid, empty = nothing paid yet
+  paid: number
+  owes: number
+}
+
+export type SaleKpis = {
+  today_total: number
+  today_count: number
+  month_total: number
+  month_count: number
+  month_profit: number // without items whose cost is not known
+  month_no_cost: number // how many such items were sold
+  owed_total: number
+  owed_customers: number
+}
+
+export type Receipt = {
+  id: string
+  code: string
+  sold_at: string
+  customer_id: string | null
+  customer_name: string | null
+  customer_phone: string | null
+  seller: string
+  method: PayMethod
+  total: number
+  paid: number
+  owes: number
+  items: { id: string; product_id: string | null; name: string; qty: number; price: number; warranty_months: number; warranty_until: string | null }[]
+  payments: { at: string; method: PayMethod; amount: number }[]
+  shop: { name: string; address: string; phone: string }
+}
+
+export type SaleDone = {
+  sale: Receipt
+  change: number // cash to give back
+  stock: { code: string; name: string; before: number; after: number }[]
+}
+
+export type CustomerType = 'person' | 'company'
+
+export type Customer = {
+  id: string
+  code: string // C-0001
+  type: CustomerType
+  name: string
+  phone: string
+  register_no: string
+  notes: string
+  purchases: number
+  spent: number
+  owes: number
+  last_bought: string | null
+}
+
+export type CustomerDetail = Customer & { sales: SaleRow[] }
+
+// ---------- Money: profit, expenses, other income ----------
+// An account ("Cash box", "Khan Bank"), an expense type or an income type.
+export type MoneyChoice = {
+  id: string
+  name: string
+  kind?: 'cash' | 'bank' // accounts only
+  sort: number
+  active: boolean
+  used: boolean // used ones can be turned off, but not deleted
+}
+
+export type MoneyLists = { accounts: MoneyChoice[]; expense_types: MoneyChoice[]; income_types: MoneyChoice[] }
+
+export type Expense = {
+  id: string
+  code: string // E-001
+  spent_on: string
+  what: string
+  expense_type_id: string
+  type: string
+  account_id: string
+  account: string
+  amount: number
+  note: string
+  has_photo: boolean
+  is_monthly: boolean
+  bill_day: number | null
+}
+
+export type ExpenseTotals = { total: number; count: number; biggest_what: string; biggest_amount: number; missing_photo: number }
+
+export type MonthlyBill = {
+  id: string
+  name: string
+  type: string
+  account: string
+  amount: number
+  due_on: string
+  status: 'paid' | 'due' | 'late'
+  paid_on: string | null
+  days_to: number // only for "due": 0 = today
+}
+
+export type OtherIncome = {
+  id: string
+  code: string // I-001
+  received_on: string
+  what: string
+  income_type_id: string
+  type: string
+  account_id: string
+  account: string
+  amount: number
+  note: string
+}
+
+export type IncomeList = { items: OtherIncome[]; total: number; sales_total: number; sales_count: number }
+
+export type Profit = {
+  month: string // 2026-12
+  sales: number
+  sales_count: number
+  cost_of_goods: number
+  no_cost_sales: number // sold for this much, but the cost is not known: no profit counted
+  no_cost_count: number
+  profit_from_sales: number
+  other_income: number
+  expenses: number
+  profit: number
+  expenses_by_type: { name: string; amount: number }[] // biggest first
+  owed_now: number
+  unpaid_bills: { name: string; amount: number }[]
+  months: { month: string; money_in: number; money_out: number; profit: number }[] // oldest first
+  since_start: number
+}
+
+export type CustomerKpis = { customers: number; bought_month: number; owed_total: number; owed_count: number }

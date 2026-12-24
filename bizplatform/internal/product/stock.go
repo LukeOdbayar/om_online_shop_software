@@ -23,6 +23,8 @@ type Move struct {
 	Note       string    `json:"note"`
 	OrderID    *string   `json:"order_id"`
 	OrderCode  *string   `json:"order_code"`
+	SaleID     *string   `json:"sale_id"`
+	SaleCode   *string   `json:"sale_code"`
 	Who        string    `json:"who"`
 }
 
@@ -218,9 +220,11 @@ func (r *Repo) History(ctx context.Context, code string) (History, error) {
 	out.Moves, out.Prices, out.Bought, out.Tests = []Move{}, []PriceChange{}, []Bought{}, []Test{}
 
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT m.id, m.created_at, m.reason, m.change, m.stock_after, m.note, m.order_id, o.code, COALESCE(u.full_name, '')
+		SELECT m.id, m.created_at, m.reason, m.change, m.stock_after, m.note, m.order_id, o.code, m.sale_id, s.code,
+		       COALESCE(u.full_name, '')
 		FROM stock_moves m
 		LEFT JOIN china_orders o ON o.id = m.order_id
+		LEFT JOIN sales s ON s.id = m.sale_id
 		LEFT JOIN users u ON u.id = m.created_by
 		WHERE m.product_id = $1 AND m.deleted_at IS NULL
 		ORDER BY m.created_at DESC, m.id
@@ -231,7 +235,8 @@ func (r *Repo) History(ctx context.Context, code string) (History, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var m Move
-		if err := rows.Scan(&m.ID, &m.At, &m.Reason, &m.Change, &m.StockAfter, &m.Note, &m.OrderID, &m.OrderCode, &m.Who); err != nil {
+		if err := rows.Scan(&m.ID, &m.At, &m.Reason, &m.Change, &m.StockAfter, &m.Note, &m.OrderID, &m.OrderCode,
+			&m.SaleID, &m.SaleCode, &m.Who); err != nil {
 			return out, err
 		}
 		out.Moves = append(out.Moves, m)

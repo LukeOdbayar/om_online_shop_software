@@ -19,12 +19,14 @@ import (
 	"bizplatform/internal/china"
 	"bizplatform/internal/dashboard"
 	"bizplatform/internal/logs"
+	"bizplatform/internal/money"
 	"bizplatform/internal/platform/config"
 	"bizplatform/internal/platform/db"
 	"bizplatform/internal/platform/httpx"
 	"bizplatform/internal/platform/logx"
 	"bizplatform/internal/platform/security"
 	"bizplatform/internal/product"
+	"bizplatform/internal/sales"
 	"bizplatform/internal/settings"
 	"bizplatform/migrations"
 )
@@ -66,13 +68,13 @@ func run(log *slog.Logger, store *logx.Store, started time.Time) error {
 		return err
 	}
 	defer database.Close()
-	store.Start(ctx, database.DB)
-	defer store.Close(5 * time.Second) // runs before database.Close (defers run last-in, first-out)
-
 	applied, total, err := db.Migrate(ctx, database.DB, migrations.FS, log)
 	if err != nil {
 		return err
 	}
+	// Only now: the error_log table is made by a migration. Lines logged before this wait in the queue.
+	store.Start(ctx, database.DB)
+	defer store.Close(5 * time.Second) // runs before database.Close (defers run last-in, first-out)
 	log.Info("database is up to date", "new_migrations", applied, "migrations", total)
 
 	for _, w := range cfg.Warnings() {
@@ -103,6 +105,8 @@ func run(log *slog.Logger, store *logx.Store, started time.Time) error {
 	settings.NewHandler(settingsRepo).Routes(mux, requireAuth)
 	dashboard.NewHandler(database).Routes(mux, requireAuth)
 	china.NewHandler(database).Routes(mux, requireAuth)
+	sales.NewHandler(database).Routes(mux, requireAuth)
+	money.NewHandler(database).Routes(mux, requireAuth)
 	logs.NewHandler(database, store, cfg.LogKey).Routes(mux, requireAuth)
 
 	handler := httpx.Chain(mux,

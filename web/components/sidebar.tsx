@@ -21,7 +21,7 @@ const ICONS = {
   customers: icon(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7" /><path d="M21.5 20c0-2.8-1.7-5.1-4.2-6" /></>),
   services: icon(<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" />),
   expenses: icon(<><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18" /><path d="M16 15h2" /></>),
-  reports: icon(<><path d="M4 20V11" /><path d="M10 20V5" /><path d="M16 20v-6" /><path d="M2 20h20" /></>),
+  profit: icon(<><path d="M4 20V11" /><path d="M10 20V5" /><path d="M16 20v-6" /><path d="M2 20h20" /></>),
   users: icon(<><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" /></>),
   roles: icon(<><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M9 12l2 2 4-4" /></>),
   activity: icon(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
@@ -30,14 +30,14 @@ const ICONS = {
 }
 
 // Pages with href are ready; the rest show "Soon".
-const SHOP: { key: Key; icon: keyof typeof ICONS; href?: string; perm?: string }[] = [
+const SHOP: { key: Key; icon: keyof typeof ICONS; href?: string; perm?: string; also?: string }[] = [
   { key: 'nav.products', icon: 'products', href: '/products', perm: 'products:read' },
   { key: 'nav.orders', icon: 'orders', href: '/orders', perm: 'orders:read' },
-  { key: 'nav.sales', icon: 'sales' },
-  { key: 'nav.customers', icon: 'customers' },
+  { key: 'nav.sales', icon: 'sales', href: '/sales', perm: 'sales:read' },
+  { key: 'nav.customers', icon: 'customers', href: '/customers', perm: 'customers:read' },
   { key: 'nav.services', icon: 'services' },
-  { key: 'nav.expenses', icon: 'expenses' },
-  { key: 'nav.reports', icon: 'reports' },
+  { key: 'nav.expenses', icon: 'expenses', href: '/expenses', perm: 'money:read' },
+  { key: 'nav.profit', icon: 'profit', href: '/profit', perm: 'money:read', also: '/other-income' },
 ]
 
 const ADMIN: { href: string; key: Key; icon: keyof typeof ICONS; perm: string | null }[] = [
@@ -67,8 +67,9 @@ export default function Sidebar({ name, permissions }: { name: string; permissio
         if (item.href && item.perm && !permissions.includes(item.perm)) return null
         if (item.href) {
           const section = item.href.split('/').slice(0, 2).join('/') // /products/categories → /products
+          const active = isActive(section) || (item.also !== undefined && isActive(item.also))
           return (
-            <Link key={item.key} href={item.href} className={isActive(section) ? 'nav-link active' : 'nav-link'} aria-current={isActive(section) ? 'page' : undefined}>
+            <Link key={item.key} href={item.href} className={active ? 'nav-link active' : 'nav-link'} aria-current={active ? 'page' : undefined}>
               {ICONS[item.icon]}
               {t(item.key)}
             </Link>

@@ -5,6 +5,7 @@ const UB_OFFSET_MS = 8 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const EN_LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const EN_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const MN_DAYS = ['Ням', 'Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба']
 
@@ -36,6 +37,13 @@ export function formatDateTime(iso: string | null | undefined, lang: Lang) {
   const today = Math.floor((Date.now() + UB_OFFSET_MS) / DAY_MS)
   if (dayNumber === today) return (lang === 'mn' ? 'Өнөөдөр ' : 'Today ') + time
   if (dayNumber === today - 1) return (lang === 'mn' ? 'Өчигдөр ' : 'Yesterday ') + time
+  return formatStamp(iso, lang)
+}
+
+// Always the full date, for paper: "2026.11.28 15:20" / "28 Nov 2026 15:20"
+export function formatStamp(iso: string, lang: Lang) {
+  const local = ub(new Date(iso))
+  const time = `${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}`
   if (lang === 'mn') {
     return `${local.getUTCFullYear()}.${pad(local.getUTCMonth() + 1)}.${pad(local.getUTCDate())} ${time}`
   }
@@ -68,6 +76,40 @@ export function formatDay(day: string | null | undefined, lang: Lang) {
   const [y, m, d] = day.split('-').map(Number)
   if (!y || !m || !d) return day
   return lang === 'mn' ? `${y}.${pad(m)}.${pad(d)}` : `${d} ${EN_MONTHS[m - 1]} ${y}`
+}
+
+// Today in Mongolia: "2026-12-24". The first 7 letters are the month.
+export function todayUB() {
+  return ub(new Date()).toISOString().slice(0, 10)
+}
+
+// shiftMonth('2026-12', 1) → "2027-01"
+export function shiftMonth(month: string, by: number) {
+  const [y, m] = month.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7)
+}
+
+// "2026-12" → "December" / "12-р сар"
+export function monthName(month: string, lang: Lang) {
+  const m = Number(month.slice(5, 7))
+  return lang === 'mn' ? `${m}-р сар` : EN_LONG_MONTHS[m - 1]
+}
+
+// "2026-12" → "December 2026" / "2026 оны 12-р сар"
+export function formatMonth(month: string, lang: Lang) {
+  const y = month.slice(0, 4)
+  return lang === 'mn' ? `${y} оны ${monthName(month, lang)}` : `${monthName(month, lang)} ${y}`
+}
+
+// "2026-12-28" → "28 Dec" / "12.28"
+export function formatShortDay(day: string, lang: Lang) {
+  const [, m, d] = day.split('-').map(Number)
+  return lang === 'mn' ? `${pad(m)}.${pad(d)}` : `${d} ${EN_MONTHS[m - 1]}`
+}
+
+// "+150,000₮" or "−20,000₮"
+export function formatSigned(n: number) {
+  return (n < 0 ? '−' : '+') + formatMoney(Math.abs(n))
 }
 
 // Only real web links may become clickable (never "javascript:" and the like).

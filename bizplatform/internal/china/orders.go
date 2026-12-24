@@ -520,7 +520,7 @@ func newProduct(ctx context.Context, tx *sql.Tx, name string) (string, error) {
 	for range 1000 {
 		var code string
 		if err := tx.QueryRowContext(ctx,
-			`SELECT 'P-' || lpad(nextval('product_code_seq')::text, 3, '0')`).Scan(&code); err != nil {
+			`SELECT next_code('P-', 'product_code_seq', 3)`).Scan(&code); err != nil {
 			return "", err
 		}
 		var taken bool

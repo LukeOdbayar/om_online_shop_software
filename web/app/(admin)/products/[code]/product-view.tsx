@@ -23,13 +23,23 @@ const REASONS: { key: Reason; sign: 0 | -1 | 1; hint: Key }[] = [
 const STATE_CLASS = { price: 'status-bad', out: 'status-none', coming: 'status-ordered', low: 'status-arrived', ok: 'status-stock' } as const
 const reasonKey = (r: StockMove['reason']) => `reason.${r}` as Key
 
-export default function ProductView({ data, canEdit, canSeeOrders }: { data: ProductHistory; canEdit: boolean; canSeeOrders: boolean }) {
+type Props = { data: ProductHistory; canEdit: boolean; canSeeOrders: boolean; canSeeSales: boolean }
+
+export default function ProductView({ data, canEdit, canSeeOrders, canSeeSales }: Props) {
   const t = useT()
   const lang = useLang()
   const toast = useToast()
   const [p, setP] = useState<Product>(data.product)
   const [moves, setMoves] = useState(data.moves)
   const [prices, setPrices] = useState(data.prices)
+  // Next.js keeps this page alive when you leave it, so take the new stock (after a sale) when it comes.
+  const [seen, setSeen] = useState(data)
+  if (seen !== data) {
+    setSeen(data)
+    setP(data.product)
+    setMoves(data.moves)
+    setPrices(data.prices)
+  }
   const [priceText, setPriceText] = useState(p.sell_price ? String(p.sell_price) : '')
   const [priceError, setPriceError] = useState('')
   const [minText, setMinText] = useState(String(p.min_stock))
@@ -103,6 +113,8 @@ export default function ProductView({ data, canEdit, canSeeOrders }: { data: Pro
         note: note.trim(),
         order_id: null,
         order_code: null,
+        sale_id: null,
+        sale_code: null,
         who: '',
       }
       setP(res.data)
@@ -193,11 +205,17 @@ export default function ProductView({ data, canEdit, canSeeOrders }: { data: Pro
                             ) : (
                               t('pd.fromOrder', { code: m.order_code })
                             )
+                          ) : m.reason === 'sale' && m.sale_code ? (
+                            canSeeSales && m.sale_id ? (
+                              <Link href={`/sales?open=${m.sale_id}`}>{t('pd.soldOn', { code: m.sale_code })}</Link>
+                            ) : (
+                              t('pd.soldOn', { code: m.sale_code })
+                            )
                           ) : (
                             t(reasonKey(m.reason))
                           )}
                         </div>
-                        {m.note && <div className="muted small">{m.note}</div>}
+                        {m.note && m.note !== m.sale_code && <div className="muted small">{m.note}</div>}
                       </td>
                       <td className={m.change > 0 ? 'right strong ok-text' : 'right strong bad-text'}>
                         {m.change > 0 ? '+' : '−'}

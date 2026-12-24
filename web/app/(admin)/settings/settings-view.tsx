@@ -1,14 +1,15 @@
 'use client'
-// Settings page with three tabs: Company, Login safety, My account.
+// Settings page with four tabs: Company, Login safety, Money, My account.
 import { useState, useTransition, type FormEvent } from 'react'
-import type { Settings } from '../../../lib/api'
+import type { MoneyLists, Settings } from '../../../lib/api'
 import { errorText } from '../../../lib/i18n'
 import { useT } from '../../../lib/i18n/client'
 import { Modal, PageHead, useToast } from '../../../components/ui'
 import { changePassword, logoutEveryone, saveSettings } from './actions'
+import MoneySettings from './money-settings'
 
-type Tab = 'company' | 'security' | 'account'
-type Props = { initial: Settings | null; canEdit: boolean; myName: string; minPassword: number }
+type Tab = 'company' | 'security' | 'money' | 'account'
+type Props = { initial: Settings | null; canEdit: boolean; money: MoneyLists | null; canEditMoney: boolean; myName: string; minPassword: number }
 
 const COMPANY_FIELDS: { key: 'company_name' | 'register_number' | 'phone' | 'email' | 'bank_name' | 'bank_account'; label: 'field.company_name' | 'field.register_number' | 'field.phone' | 'field.email' | 'field.bank_name' | 'field.bank_account'; type?: string }[] = [
   { key: 'company_name', label: 'field.company_name' },
@@ -19,7 +20,7 @@ const COMPANY_FIELDS: { key: 'company_name' | 'register_number' | 'phone' | 'ema
   { key: 'bank_account', label: 'field.bank_account' },
 ]
 
-export default function SettingsView({ initial, canEdit, myName, minPassword }: Props) {
+export default function SettingsView({ initial, canEdit, money, canEditMoney, myName, minPassword }: Props) {
   const t = useT()
   const toast = useToast()
   const [tab, setTab] = useState<Tab>(initial ? 'company' : 'account')
@@ -37,6 +38,7 @@ export default function SettingsView({ initial, canEdit, myName, minPassword }: 
           { id: 'security' as Tab, label: t('set.tab.security') },
         ]
       : []),
+    ...(money ? [{ id: 'money' as Tab, label: t('set.tab.money') }] : []),
     { id: 'account', label: t('set.tab.account') },
   ]
 
@@ -90,7 +92,7 @@ export default function SettingsView({ initial, canEdit, myName, minPassword }: 
           {error}
         </div>
       )}
-      {s && !canEdit && tab !== 'account' && <div className="info narrow">{t('set.readOnly')}</div>}
+      {s && !canEdit && (tab === 'company' || tab === 'security') && <div className="info narrow">{t('set.readOnly')}</div>}
 
       {tab === 'company' && s && (
         <section className="panel narrow form">
@@ -111,6 +113,28 @@ export default function SettingsView({ initial, canEdit, myName, minPassword }: 
               {t('field.address')}
             </label>
             <textarea id="c-address" rows={2} className="input textarea" value={s.address} disabled={!canEdit} onChange={(e) => setS({ ...s, address: e.target.value })} />
+          </div>
+          <h3>{t('set.shop.title')}</h3>
+          <p className="muted">{t('set.shop.note')}</p>
+          <div className="field-grid">
+            <div className="field">
+              <label htmlFor="c-shop-name" className="label">
+                {t('field.shop_name')}
+              </label>
+              <input id="c-shop-name" className="input" placeholder={s.company_name} value={s.shop_name} disabled={!canEdit} onChange={(e) => setS({ ...s, shop_name: e.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="c-shop-phone" className="label">
+                {t('field.shop_phone')}
+              </label>
+              <input id="c-shop-phone" type="tel" className="input" placeholder={s.phone} value={s.shop_phone} disabled={!canEdit} onChange={(e) => setS({ ...s, shop_phone: e.target.value })} />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="c-shop-address" className="label">
+              {t('field.shop_address')}
+            </label>
+            <textarea id="c-shop-address" rows={2} className="input textarea" placeholder={s.address} value={s.shop_address} disabled={!canEdit} onChange={(e) => setS({ ...s, shop_address: e.target.value })} />
           </div>
           <label className="check">
             <input type="checkbox" checked={s.vat_payer} disabled={!canEdit} onChange={(e) => setS({ ...s, vat_payer: e.target.checked })} />
@@ -185,6 +209,8 @@ export default function SettingsView({ initial, canEdit, myName, minPassword }: 
           )}
         </section>
       )}
+
+      {tab === 'money' && money && <MoneySettings lists={money} canEdit={canEditMoney} />}
 
       {tab === 'account' && (
         <section className="panel narrow form">
