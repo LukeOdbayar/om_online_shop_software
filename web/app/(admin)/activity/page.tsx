@@ -2,7 +2,7 @@
 import { Suspense } from 'react'
 import PageLoading from '../../../components/page-loading'
 import Link from 'next/link'
-import type { AuditEntry, MoneyLists, Role, User } from '../../../lib/api'
+import type { AuditEntry, Customer, MoneyLists, Role, Service, User } from '../../../lib/api'
 import { apiGet, can, getMe } from '../../../lib/session'
 import { getLang } from '../../../lib/i18n/server'
 import { makeT } from '../../../lib/i18n'
@@ -13,7 +13,7 @@ import { NoAccess } from '../../../components/ui'
 
 type Search = { person?: string; area?: string; when?: string; before?: string }
 
-const AREAS = ['users', 'roles', 'products', 'product_categories', 'sales', 'sale_payments', 'customers', 'expenses', 'monthly_bills', 'other_income', 'company_settings']
+const AREAS = ['users', 'roles', 'products', 'product_categories', 'sales', 'sale_payments', 'customers', 'jobs', 'services', 'expenses', 'monthly_bills', 'other_income', 'company_settings']
 const PAGE = 50
 
 async function ActivityContent({ searchParams }: { searchParams: Promise<Search> }) {
@@ -34,15 +34,19 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<Search>
   if (sp.before) q.set('before', sp.before)
 
   const canUsers = can(me, 'users:read')
-  const [log, users, roles, money] = await Promise.all([
+  const [log, users, roles, money, services, customers] = await Promise.all([
     apiGet<{ items: AuditEntry[] }>(`/api/v1/audit?${q}`),
     canUsers ? apiGet<{ items: User[] }>('/api/v1/users') : null,
     canUsers || can(me, 'roles:read') ? apiGet<{ items: Role[] }>('/api/v1/roles') : null,
     can(me, 'money:read') ? apiGet<MoneyLists>('/api/v1/money/settings') : null,
+    can(me, 'services:read') ? apiGet<{ items: Service[] }>('/api/v1/services') : null,
+    can(me, 'customers:read') ? apiGet<{ items: Customer[] }>('/api/v1/customers') : null,
   ])
-  // Role codes and account / type ids → the names people know.
+  // Role codes and the ids of people, services, customers, accounts and types → the names people know.
   const names: Record<string, string> = {}
   for (const r of roles?.items ?? []) names[r.code] = roleName(r, t)
+  for (const u of users?.items ?? []) names[u.id] = u.full_name
+  for (const x of [...(services?.items ?? []), ...(customers?.items ?? [])]) names[x.id] = x.name
   if (money) for (const c of [...money.accounts, ...money.expense_types, ...money.income_types]) names[c.id] = c.name
 
   const items = log.items

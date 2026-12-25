@@ -255,7 +255,7 @@ func (h *Handler) payCustomer(w http.ResponseWriter, r *http.Request) error {
 			left -= part
 		}
 		if left > 0 {
-			return errTooMuch // nothing is saved
+			return ErrTooMuch // nothing is saved
 		}
 		return nil
 	})

@@ -2,7 +2,7 @@
 import { Suspense } from 'react'
 import PageLoading from '../../../components/page-loading'
 import { NoAccess } from '../../../components/ui'
-import { ApiError, type Customer, type CustomerDetail, type CustomerKpis } from '../../../lib/api'
+import { ApiError, type Customer, type CustomerDetail, type CustomerKpis, type JobRow } from '../../../lib/api'
 import { apiGet, can, getMe } from '../../../lib/session'
 import CustomersView from './customers-view'
 
@@ -22,8 +22,9 @@ async function CustomersContent({ searchParams }: { searchParams: Search }) {
   const [me, sp] = await Promise.all([getMe(), searchParams])
   if (!can(me, 'customers:read')) return <NoAccess />
   const [data, detail] = await Promise.all([apiGet<{ items: Customer[]; kpis: CustomerKpis }>('/api/v1/customers'), openCustomer(sp.open)])
+  const jobs = detail && can(me, 'services:read') ? await apiGet<{ items: JobRow[] }>(`/api/v1/jobs?filter=all&customer=${detail.id}`) : null
   return (
-    <CustomersView customers={data.items} kpis={data.kpis} detail={detail} canEdit={can(me, 'customers:write')} canSell={can(me, 'sales:write')} canSales={can(me, 'sales:read')} />
+    <CustomersView customers={data.items} kpis={data.kpis} detail={detail} jobs={jobs?.items ?? []} canEdit={can(me, 'customers:write')} canSell={can(me, 'sales:write')} canSales={can(me, 'sales:read')} />
   )
 }
 

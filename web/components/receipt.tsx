@@ -3,6 +3,7 @@
 import type { Receipt } from '../lib/api'
 import { useLang, useT } from '../lib/i18n/client'
 import { formatDay, formatMoney, formatStamp } from '../lib/format'
+import { seedName } from '../lib/money'
 import { methodKey } from '../lib/sales'
 
 export function ReceiptPaper({ sale }: { sale: Receipt }) {
@@ -28,7 +29,7 @@ export function ReceiptPaper({ sale }: { sale: Receipt }) {
         {sale.items.map((i) => (
           <div key={i.id} className="receipt-item">
             <div className="receipt-line">
-              <strong>{i.name}</strong>
+              <strong>{i.product_id ? i.name : seedName(i.name, t)}</strong>
               <strong className="nowrap">{formatMoney(i.qty * i.price)}</strong>
             </div>
             <div>

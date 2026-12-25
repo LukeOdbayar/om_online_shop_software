@@ -3,10 +3,12 @@
 import { useLayoutEffect, useState, useTransition, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { Customer, CustomerDetail, CustomerKpis, CustomerType } from '../../../lib/api'
+import type { Customer, CustomerDetail, CustomerKpis, CustomerType, JobRow } from '../../../lib/api'
 import { errorText } from '../../../lib/i18n'
 import { useLang, useT } from '../../../lib/i18n/client'
-import { formatDateTime, formatMoney } from '../../../lib/format'
+import { formatDateTime, formatMoney, formatStamp } from '../../../lib/format'
+import { whatText } from '../../../lib/sales'
+import { jobStatus, jobTitle } from '../../../lib/services'
 import { Modal, PageHead, useToast } from '../../../components/ui'
 import { PaymentModal } from '../../../components/payment'
 import { SectionTabs, salesTabs } from '../../../components/section-tabs'
@@ -23,9 +25,9 @@ const match: Record<Filter, (c: Customer) => boolean> = {
 const TYPES: CustomerType[] = ['person', 'company']
 const blank: CustomerInput = { type: 'person', name: '', phone: '', register_no: '', notes: '' }
 
-type Props = { customers: Customer[]; kpis: CustomerKpis; detail: CustomerDetail | null; canEdit: boolean; canSell: boolean; canSales: boolean }
+type Props = { customers: Customer[]; kpis: CustomerKpis; detail: CustomerDetail | null; jobs: JobRow[]; canEdit: boolean; canSell: boolean; canSales: boolean }
 
-export default function CustomersView({ customers, kpis, detail, canEdit, canSell, canSales }: Props) {
+export default function CustomersView({ customers, kpis, detail, jobs, canEdit, canSell, canSales }: Props) {
   const t = useT()
   const lang = useLang()
   const router = useRouter()
@@ -192,7 +194,7 @@ export default function CustomersView({ customers, kpis, detail, canEdit, canSel
                   <div>
                     <div className="strong">{canSales ? <Link href={`/sales?open=${s.id}`}>{s.code}</Link> : s.code}</div>
                     <div className="muted small">{formatDateTime(s.sold_at, lang)}</div>
-                    <div className="small">{s.what}</div>
+                    <div className="small">{whatText(s.what, t)}</div>
                   </div>
                   <div className="right nowrap">
                     <div className="strong">{formatMoney(s.total)}</div>
@@ -202,6 +204,32 @@ export default function CustomersView({ customers, kpis, detail, canEdit, canSel
               ))}
             </ul>
           </div>
+          {jobs.length > 0 && (
+            <div>
+              <div className="label">{t('cu.jobs')}</div>
+              <ul className="plain-list">
+                {jobs.map((j) => {
+                  const status = jobStatus(j)
+                  return (
+                    <li key={j.id} className="fact-row">
+                      <div>
+                        <Link href={`/services/jobs/${j.id}`} className="strong">
+                          {jobTitle(j, t)}
+                        </Link>
+                        <div className="muted small">
+                          {j.code} · {formatStamp(j.scheduled_at, lang)}
+                        </div>
+                      </div>
+                      <div className="right">
+                        <div className="strong">{formatMoney(j.total)}</div>
+                        <span className={`pill ${status.color}`}>{t(status.label)}</span>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
           <div className="dialog-buttons">
             <button type="button" className="btn btn-outline" onClick={() => go()}>
               {t('rc.close')}

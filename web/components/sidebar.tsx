@@ -35,7 +35,7 @@ const SHOP: { key: Key; icon: keyof typeof ICONS; href?: string; perm?: string; 
   { key: 'nav.orders', icon: 'orders', href: '/orders', perm: 'orders:read' },
   { key: 'nav.sales', icon: 'sales', href: '/sales', perm: 'sales:read' },
   { key: 'nav.customers', icon: 'customers', href: '/customers', perm: 'customers:read' },
-  { key: 'nav.services', icon: 'services' },
+  { key: 'nav.services', icon: 'services', href: '/services', perm: 'services:read' },
   { key: 'nav.expenses', icon: 'expenses', href: '/expenses', perm: 'money:read' },
   { key: 'nav.profit', icon: 'profit', href: '/profit', perm: 'money:read', also: '/other-income' },
 ]

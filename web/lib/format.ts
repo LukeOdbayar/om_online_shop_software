@@ -83,6 +83,30 @@ export function todayUB() {
   return ub(new Date()).toISOString().slice(0, 10)
 }
 
+// The Mongolia day and time of a moment: "2026-12-25" and "14:30".
+export function dayOf(iso: string) {
+  return ub(new Date(iso)).toISOString().slice(0, 10)
+}
+export function timeOf(iso: string) {
+  return ub(new Date(iso)).toISOString().slice(11, 16)
+}
+
+// "Thursday, 25 Dec" / "Пүрэв, 12.25", with the year when it is not this year.
+export function formatWeekday(day: string, today: string, lang: Lang) {
+  const names = lang === 'mn' ? MN_DAYS : EN_DAYS
+  const date = day.slice(0, 4) === today.slice(0, 4) ? formatShortDay(day, lang) : formatDay(day, lang)
+  return `${names[new Date(`${day}T00:00:00Z`).getUTCDay()]}, ${date}`
+}
+
+// "Today · Thursday, 25 Dec", "Tomorrow · …", then plain dates.
+export function formatDayHeading(day: string, today: string, lang: Lang) {
+  const text = formatWeekday(day, today, lang)
+  const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)
+  if (day === today) return `${lang === 'mn' ? 'Өнөөдөр' : 'Today'} · ${text}`
+  if (day === tomorrow) return `${lang === 'mn' ? 'Маргааш' : 'Tomorrow'} · ${text}`
+  return text
+}
+
 // shiftMonth('2026-12', 1) → "2027-01"
 export function shiftMonth(month: string, by: number) {
   const [y, m] = month.split('-').map(Number)

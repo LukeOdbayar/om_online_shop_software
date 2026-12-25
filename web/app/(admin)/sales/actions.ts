@@ -19,6 +19,7 @@ export async function createSale(input: NewSale) {
     revalidatePath('/sales')
     revalidatePath('/sales/new')
     revalidatePath('/customers')
+    revalidatePath('/services')
     revalidatePath('/profit')
     revalidatePath('/other-income')
     revalidatePath('/products')
@@ -34,6 +35,7 @@ export async function paySale(id: string, amount: number, method: PayMethod) {
     revalidatePath('/sales')
     revalidatePath('/sales/new')
     revalidatePath('/customers')
+    revalidatePath('/services')
     revalidatePath('/profit')
     revalidatePath('/other-income')
   }

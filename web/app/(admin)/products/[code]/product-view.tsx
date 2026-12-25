@@ -23,9 +23,9 @@ const REASONS: { key: Reason; sign: 0 | -1 | 1; hint: Key }[] = [
 const STATE_CLASS = { price: 'status-bad', out: 'status-none', coming: 'status-ordered', low: 'status-arrived', ok: 'status-stock' } as const
 const reasonKey = (r: StockMove['reason']) => `reason.${r}` as Key
 
-type Props = { data: ProductHistory; canEdit: boolean; canSeeOrders: boolean; canSeeSales: boolean }
+type Props = { data: ProductHistory; canEdit: boolean; canSeeOrders: boolean; canSeeSales: boolean; canSeeJobs: boolean }
 
-export default function ProductView({ data, canEdit, canSeeOrders, canSeeSales }: Props) {
+export default function ProductView({ data, canEdit, canSeeOrders, canSeeSales, canSeeJobs }: Props) {
   const t = useT()
   const lang = useLang()
   const toast = useToast()
@@ -115,6 +115,8 @@ export default function ProductView({ data, canEdit, canSeeOrders, canSeeSales }
         order_code: null,
         sale_id: null,
         sale_code: null,
+        job_id: null,
+        job_code: null,
         who: '',
       }
       setP(res.data)
@@ -205,6 +207,12 @@ export default function ProductView({ data, canEdit, canSeeOrders, canSeeSales }
                             ) : (
                               t('pd.fromOrder', { code: m.order_code })
                             )
+                          ) : m.job_code ? (
+                            canSeeJobs ? (
+                              <Link href={`/services/jobs/${m.job_id}`}>{t('pd.usedInJob', { code: m.job_code })}</Link>
+                            ) : (
+                              t('pd.usedInJob', { code: m.job_code })
+                            )
                           ) : m.reason === 'sale' && m.sale_code ? (
                             canSeeSales && m.sale_id ? (
                               <Link href={`/sales?open=${m.sale_id}`}>{t('pd.soldOn', { code: m.sale_code })}</Link>
@@ -215,7 +223,7 @@ export default function ProductView({ data, canEdit, canSeeOrders, canSeeSales }
                             t(reasonKey(m.reason))
                           )}
                         </div>
-                        {m.note && m.note !== m.sale_code && <div className="muted small">{m.note}</div>}
+                        {m.note && m.note !== m.sale_code && m.note !== m.job_code && <div className="muted small">{m.note}</div>}
                       </td>
                       <td className={m.change > 0 ? 'right strong ok-text' : 'right strong bad-text'}>
                         {m.change > 0 ? '+' : '−'}

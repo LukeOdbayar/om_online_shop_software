@@ -11,6 +11,7 @@ function refresh() {
   revalidatePath('/sales')
   revalidatePath('/sales/new')
   revalidatePath('/profit')
+  revalidatePath('/services')
 }
 
 export type CustomerInput = { type: CustomerType; name: string; phone: string; register_no: string; notes: string }

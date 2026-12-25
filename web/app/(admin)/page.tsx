@@ -20,6 +20,7 @@ async function DashboardContent() {
   const changes = (recent?.items ?? []).filter((e) => e.action !== 'LOGIN').slice(0, 6)
 
   const tasks = [
+    { href: '/services', label: t('dash.task.services'), show: can(me, 'services:read') },
     { href: '/users', label: t('dash.task.users'), show: can(me, 'users:read') },
     { href: '/roles', label: t('dash.task.roles'), show: can(me, 'roles:read') },
     { href: '/activity', label: t('dash.task.activity'), show: can(me, 'audit:read') },

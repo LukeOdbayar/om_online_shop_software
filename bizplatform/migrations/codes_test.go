@@ -51,7 +51,7 @@ func TestCodesKeepAllDigits(t *testing.T) {
 		}
 	}
 
-	for _, table := range []string{"china_stores", "cargo_companies", "china_orders", "product_tests", "customers", "sales", "expenses", "other_income"} {
+	for _, table := range []string{"china_stores", "cargo_companies", "china_orders", "product_tests", "customers", "sales", "expenses", "other_income", "jobs"} {
 		var def string
 		if err := conn.QueryRowContext(ctx, `
 			SELECT column_default FROM information_schema.columns

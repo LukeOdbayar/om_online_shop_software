@@ -68,8 +68,6 @@ var ub = time.FixedZone(timeZone, 8*60*60)
 var (
 	errFuture      = httpx.NewError(http.StatusBadRequest, "future_date", "The date can't be in the future")
 	errAlreadyPaid = httpx.NewError(http.StatusConflict, "already_paid", "This bill is already paid this month")
-	errPhotoTooBig = httpx.NewError(http.StatusRequestEntityTooLarge, "photo_too_big", "The photo must be 5 MB or smaller")
-	errPhotoType   = httpx.NewError(http.StatusUnsupportedMediaType, "photo_type", "Only JPG, PNG or PDF")
 	errInUse       = httpx.NewError(http.StatusConflict, "in_use", "It is used, so it can't be deleted. Turn it off instead")
 	errNameTaken   = httpx.NewError(http.StatusConflict, "name_taken", "This name is already in the list")
 	errLastOne     = httpx.NewError(http.StatusConflict, "last_one", "At least one must stay on")

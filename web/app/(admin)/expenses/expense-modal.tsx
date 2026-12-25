@@ -5,7 +5,8 @@ import type { Expense, MoneyChoice } from '../../../lib/api'
 import { formatMoney } from '../../../lib/format'
 import { errorText } from '../../../lib/i18n'
 import { useT } from '../../../lib/i18n/client'
-import { MAX_PHOTO, PHOTO_TYPES } from '../../../lib/money'
+import { PHOTO_TYPES } from '../../../lib/money'
+import { photoError, shrinkPhoto } from '../../../lib/photo'
 import { toMoney } from '../../../lib/sales'
 import { AccountCards, DeleteQuestion, TypeField } from '../../../components/money'
 import { Modal } from '../../../components/ui'
@@ -38,12 +39,13 @@ export default function ExpenseModal({ expense, accounts, types, today, onClose,
 
   const shownDay = billDay ?? String(Math.min(28, Number(day.slice(8, 10)) || 1))
 
-  function choosePhoto(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
+  async function choosePhoto(e: ChangeEvent<HTMLInputElement>) {
+    const chosen = e.target.files?.[0]
     e.target.value = '' // so the same file can be chosen again
-    if (!file) return
-    if (!PHOTO_TYPES.includes(file.type)) return setError(t('err.photo_type'))
-    if (file.size > MAX_PHOTO) return setError(t('err.photo_too_big'))
+    if (!chosen) return
+    const file = await shrinkPhoto(chosen)
+    const wrong = photoError(file, PHOTO_TYPES)
+    if (wrong) return setError(errorText(t, wrong))
     setError('')
     setPhoto(file)
   }

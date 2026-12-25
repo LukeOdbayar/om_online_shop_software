@@ -44,6 +44,11 @@ export const PRODUCT_TABS: Tab[] = [
   { href: '/products/categories', label: 'nav.categoriesTab' },
 ]
 
+export const SERVICE_TABS: Tab[] = [
+  { href: '/services', label: 'nav.jobsTab' },
+  { href: '/services/list', label: 'nav.servicesTab' },
+]
+
 export const MONEY_TABS: Tab[] = [
   { href: '/profit', label: 'nav.profit' },
   { href: '/expenses', label: 'nav.expenses' },

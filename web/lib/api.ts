@@ -260,6 +260,8 @@ export type StockMove = {
   order_code: string | null
   sale_id: string | null
   sale_code: string | null
+  job_id: string | null // the sale came from a service job
+  job_code: string | null
   who: string
 }
 
@@ -349,6 +351,66 @@ export type Customer = {
 }
 
 export type CustomerDetail = Customer & { sales: SaleRow[] }
+
+// ---------- Services and jobs ----------
+export type ServiceKind = 'fixed' | 'from' | 'unit' // one price, starting price, price per item
+
+export type Service = {
+  id: string
+  name: string
+  kind: ServiceKind
+  price: number
+  unit: string // per what, only for "unit"
+  time_text: string
+  warranty_months: number
+  active: boolean
+  steps: string[]
+  jobs_month: number
+}
+
+export type JobRow = {
+  id: string
+  code: string // J-0001
+  service_id: string
+  service: string
+  kind: ServiceKind
+  unit: string
+  qty: number
+  customer_id: string
+  customer: string
+  phone: string
+  address: string
+  scheduled_at: string
+  assignee_id: string
+  assignee: string
+  status: 'booked' | 'working' | 'done' | 'cancelled'
+  work_price: number
+  total: number // work + parts
+  owes: number // of a finished job: 0 = paid
+}
+
+export type JobKpis = { booked: number; working: number; unpaid_total: number; unpaid_count: number; earned_month: number }
+
+export type JobPart = { product_id: string; code: string; name: string; qty: number; price: number; stock: number }
+
+export type Job = JobRow & {
+  note: string
+  warranty_months: number // on the work
+  booked_by: string
+  created_at: string
+  started_at: string | null
+  finished_at: string | null
+  cancel_reason: string
+  checks: { id: string; text: string; done: boolean }[]
+  parts: JobPart[]
+  photos: { id: string; at: string }[]
+  sale: { id: string; code: string; total: number; paid: number; owes: number; paid_at: string | null } | null
+}
+
+// A job that is not finished: its person can't be somewhere else at that time.
+export type Busy = { assignee_id: string; code: string; customer: string; scheduled_at: string }
+export type BookOptions = { people: { id: string; name: string }[]; busy: Busy[] }
+export type JobProduct = { id: string; code: string; name: string; price: number; stock: number }
 
 // ---------- Money: profit, expenses, other income ----------
 // An account ("Cash box", "Khan Bank"), an expense type or an income type.

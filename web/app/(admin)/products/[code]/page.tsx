@@ -17,7 +17,7 @@ async function ProductContent({ params }: { params: Promise<{ code: string }> })
     if (e instanceof ApiError && e.status === 404) notFound()
     throw e
   }
-  return <ProductView data={data} canEdit={can(me, 'products:write')} canSeeOrders={can(me, 'orders:read')} canSeeSales={can(me, 'sales:read')} />
+  return <ProductView data={data} canEdit={can(me, 'products:write')} canSeeOrders={can(me, 'orders:read')} canSeeSales={can(me, 'sales:read')} canSeeJobs={can(me, 'services:read')} />
 }
 
 export default function ProductPage({ params }: { params: Promise<{ code: string }> }) {

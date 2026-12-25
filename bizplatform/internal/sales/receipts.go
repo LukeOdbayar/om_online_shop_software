@@ -3,9 +3,7 @@ package sales
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -78,14 +76,6 @@ type Shop struct {
 	Name    string `json:"name"`
 	Address string `json:"address"`
 	Phone   string `json:"phone"`
-}
-
-// Changed is a product's count before and after a sale.
-type Changed struct {
-	Code   string `json:"code"`
-	Name   string `json:"name"`
-	Before int    `json:"before"`
-	After  int    `json:"after"`
 }
 
 const rowSelect = `
@@ -267,168 +257,6 @@ func (h *Handler) getSale(w http.ResponseWriter, r *http.Request) error {
 	return httpx.WriteJSON(w, http.StatusOK, s)
 }
 
-// saleLine is one thing being sold. Without a product it is a service or something else.
-type saleLine struct {
-	ProductID *string `json:"product_id"`
-	Name      string  `json:"name"`
-	Qty       int     `json:"qty"`
-	Price     int64   `json:"price"`
-}
-
-// lockedProduct is a product row nobody else can sell until this sale is saved.
-type lockedProduct struct {
-	Changed
-	cost     int64
-	warranty int
-}
-
-// POST /api/v1/sales
-// "paid" is the money received. Cash can be more than the total: the answer has the change to give.
-func (h *Handler) createSale(w http.ResponseWriter, r *http.Request) error {
-	var in struct {
-		CustomerID *string    `json:"customer_id"`
-		Method     string     `json:"method"`
-		Paid       int64      `json:"paid"`
-		Items      []saleLine `json:"items"`
-	}
-	if err := httpx.Decode(r, &in); err != nil {
-		return err
-	}
-	switch {
-	case in.CustomerID != nil && !isUUID(*in.CustomerID):
-		return httpx.BadRequest("Choose a customer")
-	case !slices.Contains(methods, in.Method):
-		return httpx.BadRequest("Choose how it was paid")
-	case in.Paid < 0 || in.Paid > maxAmount:
-		return httpx.BadRequest("Check the money received")
-	case len(in.Items) == 0 || len(in.Items) > 100:
-		return httpx.BadRequest("Add at least one item")
-	}
-	var total int64
-	var productIDs []string
-	wanted := map[string]int{} // how many of each product, over all lines
-	for i := range in.Items {
-		it := &in.Items[i]
-		it.Name = clean(it.Name, 200)
-		if it.Qty <= 0 || it.Qty > 100_000 || it.Price <= 0 || it.Price > 1_000_000_000 || (it.ProductID == nil && it.Name == "") {
-			return httpx.BadRequest(fmt.Sprintf("Item %d needs a name, how many, and a price", i+1))
-		}
-		if it.ProductID != nil {
-			if !isUUID(*it.ProductID) {
-				return httpx.BadRequest("Choose a product")
-			}
-			*it.ProductID = strings.ToLower(*it.ProductID)
-			productIDs = append(productIDs, *it.ProductID)
-			wanted[*it.ProductID] += it.Qty
-		}
-		total += int64(it.Qty) * it.Price
-	}
-	switch {
-	case total > maxAmount:
-		return httpx.BadRequest("The total is too big")
-	case in.Paid < total && in.CustomerID == nil:
-		return errWalkIn
-	case in.Paid > total && in.Method != "cash":
-		return errTooMuch
-	}
-	// Always lock in the same order, so two sales at the same time never block each other for ever.
-	slices.Sort(productIDs)
-	productIDs = slices.Compact(productIDs)
-
-	ctx := r.Context()
-	var id string
-	products := map[string]*lockedProduct{}
-	err := h.db.Tx(ctx, actor(r), func(tx *sql.Tx) error {
-		if in.CustomerID != nil {
-			var found bool
-			if err := tx.QueryRowContext(ctx,
-				`SELECT EXISTS (SELECT 1 FROM customers WHERE id = $1 AND deleted_at IS NULL)`, *in.CustomerID).Scan(&found); err != nil {
-				return err
-			}
-			if !found {
-				return httpx.NotFound("Customer not found")
-			}
-		}
-
-		for _, pid := range productIDs {
-			var p lockedProduct
-			var sellPrice int64
-			err := tx.QueryRowContext(ctx, `
-				SELECT code, name, stock_qty, sell_price, last_cost, warranty_months
-				FROM products WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, pid).Scan(
-				&p.Code, &p.Name, &p.Before, &sellPrice, &p.cost, &p.warranty)
-			if err == sql.ErrNoRows {
-				return httpx.NotFound("Product not found")
-			}
-			if err != nil {
-				return err
-			}
-			if sellPrice <= 0 {
-				return errNoPrice
-			}
-			// Checked before the sale gets its number, so a refused sale leaves no gap in the numbers.
-			if wanted[pid] > p.Before {
-				return errNotEnough
-			}
-			p.After = p.Before
-			products[pid] = &p
-		}
-
-		var code string
-		if err := tx.QueryRowContext(ctx,
-			`INSERT INTO sales (customer_id, method, total) VALUES ($1, $2, $3) RETURNING id, code`,
-			in.CustomerID, in.Method, total).Scan(&id, &code); err != nil {
-			return err
-		}
-
-		for i, it := range in.Items {
-			name, cost, warranty := it.Name, int64(0), 0
-			if it.ProductID != nil {
-				p := products[*it.ProductID]
-				p.After -= it.Qty
-				name, cost, warranty = p.Name, p.cost, p.warranty
-				if _, err := tx.ExecContext(ctx,
-					`UPDATE products SET stock_qty = $2 WHERE id = $1`, *it.ProductID, p.After); err != nil {
-					return err
-				}
-				if _, err := tx.ExecContext(ctx, `
-					INSERT INTO stock_moves (product_id, change, stock_after, reason, note, sale_id)
-					VALUES ($1, $2, $3, 'sale', $4, $5)`, *it.ProductID, -it.Qty, p.After, code, id); err != nil {
-					return err
-				}
-			}
-			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO sale_items (sale_id, line, product_id, name, qty, price, cost, warranty_months)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-				id, i+1, it.ProductID, name, it.Qty, it.Price, cost, warranty); err != nil {
-				return err
-			}
-		}
-
-		if first := min(in.Paid, total); first > 0 {
-			return addPayment(ctx, tx, id, in.Method, first)
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-
-	s, err := loadReceipt(ctx, h.db, id)
-	if err != nil {
-		return err
-	}
-	stock := []Changed{}
-	for _, pid := range productIDs {
-		stock = append(stock, products[pid].Changed)
-	}
-	return httpx.WriteJSON(w, http.StatusCreated, map[string]any{
-		"sale":   s,
-		"change": max(in.Paid-total, 0),
-		"stock":  stock,
-	})
-}
-
 // POST /api/v1/sales/{id}/payments   {"amount": 50000, "method": "cash"}
 func (h *Handler) paySale(w http.ResponseWriter, r *http.Request) error {
 	id, err := pathID(r)
@@ -456,7 +284,7 @@ func (h *Handler) paySale(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		if in.Amount > owes {
-			return errTooMuch
+			return ErrTooMuch
 		}
 		return addPayment(ctx, tx, id, in.Method, in.Amount)
 	})

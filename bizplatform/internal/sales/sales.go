@@ -26,6 +26,7 @@ func (h *Handler) Routes(mux *http.ServeMux, requireAuth func(http.Handler) http
 	// receipts.go
 	mux.Handle("GET /api/v1/sales", need("sales:read", h.listSales))
 	mux.Handle("GET /api/v1/sales/{id}", need("sales:read", h.getSale))
+	// create.go
 	mux.Handle("POST /api/v1/sales", need("sales:write", h.createSale))
 	mux.Handle("POST /api/v1/sales/{id}/payments", need("sales:write", h.paySale))
 
@@ -45,10 +46,10 @@ const (
 var methods = []string{"cash", "card", "transfer", "qpay"}
 
 var (
-	errNotEnough  = httpx.NewError(http.StatusConflict, "not_enough", "There aren't that many in stock")
-	errNoPrice    = httpx.NewError(http.StatusConflict, "no_price", "This product has no sell price yet")
+	ErrNotEnough  = httpx.NewError(http.StatusConflict, "not_enough", "There aren't that many in stock")
+	ErrNoPrice    = httpx.NewError(http.StatusConflict, "no_price", "This product has no sell price yet")
 	errWalkIn     = httpx.NewError(http.StatusBadRequest, "walkin_must_pay", "A walk-in customer must pay everything now")
-	errTooMuch    = httpx.NewError(http.StatusBadRequest, "too_much", "That is more than what is owed")
+	ErrTooMuch    = httpx.NewError(http.StatusBadRequest, "too_much", "That is more than what is owed")
 	errPhoneTaken = httpx.NewError(http.StatusConflict, "phone_taken", "Another customer has this phone number")
 )
 

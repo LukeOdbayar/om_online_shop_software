@@ -2,16 +2,12 @@ package money
 
 import (
 	"database/sql"
-	"io"
 	"net/http"
-	"slices"
 	"strconv"
 
 	"bizplatform/internal/platform/db"
 	"bizplatform/internal/platform/httpx"
 )
-
-const maxPhoto = 5 << 20 // 5 MB
 
 var photoTypes = []string{"image/jpeg", "image/png", "application/pdf"}
 
@@ -22,38 +18,16 @@ func (h *Handler) savePhoto(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	form, err := r.MultipartReader()
+	photo, kind, err := httpx.ReadPhoto(r, photoTypes)
 	if err != nil {
-		return httpx.BadRequest("Send the photo as a form")
-	}
-	var photo []byte
-	for {
-		part, err := form.NextPart()
-		if err != nil {
-			return httpx.BadRequest("No photo was sent")
-		}
-		if part.FormName() != "photo" {
-			continue
-		}
-		if photo, err = io.ReadAll(io.LimitReader(part, maxPhoto+1)); err != nil {
-			return httpx.BadRequest("The photo did not arrive whole")
-		}
-		break
-	}
-	if len(photo) > maxPhoto {
-		_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, 4*maxPhoto)) // read the rest, so the answer arrives
-		return errPhotoTooBig
-	}
-	kind := http.DetectContentType(photo)
-	if !slices.Contains(photoTypes, kind) {
-		return errPhotoType
+		return err
 	}
 	err = h.db.Tx(r.Context(), actor(r), func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(r.Context(), `
 			INSERT INTO expense_photos (expense_id, content_type, bytes)
 			SELECT id, $2, $3 FROM expenses WHERE id = $1 AND deleted_at IS NULL`, id, kind, photo)
 		if db.SQLState(err) == db.CheckViolation {
-			return errPhotoTooBig
+			return httpx.ErrPhotoTooBig
 		}
 		if err != nil {
 			return err

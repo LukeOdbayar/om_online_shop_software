@@ -6,12 +6,12 @@ import { permissionLabel } from './perms'
 import { seedName } from './money'
 
 // Columns every table has; they are not interesting to show.
-const HIDDEN = new Set(['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'version', 'password_hash', 'bill_id'])
+const HIDDEN = new Set(['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'version', 'password_hash', 'bill_id', 'job_id', 'product_id', 'sale_id'])
 
-const MONEY = new Set(['sell_price', 'price', 'cost', 'total', 'amount'])
-const TIMES = new Set(['deleted_at', 'sold_at', 'paid_at'])
+const MONEY = new Set(['sell_price', 'price', 'cost', 'total', 'amount', 'work_price'])
+const TIMES = new Set(['deleted_at', 'sold_at', 'paid_at', 'scheduled_at', 'started_at', 'finished_at'])
 const DAYS = new Set(['spent_on', 'received_on'])
-const CHOICES = new Set(['expense_type_id', 'income_type_id', 'account_id']) // shown by name, not by id
+const CHOICES = new Set(['expense_type_id', 'income_type_id', 'account_id', 'service_id', 'customer_id', 'assignee_id']) // shown by name, not by id
 
 type Json = Record<string, unknown>
 
@@ -61,6 +61,8 @@ function show(key: string, value: unknown, t: T, lang: Lang, names: Record<strin
   if (TIMES.has(key) && typeof value === 'string') return formatDateTime(value, lang)
   if (DAYS.has(key)) return formatDay(String(value), lang)
   if (CHOICES.has(key)) return names[String(value)] ? seedName(names[String(value)], t) : t('common.empty')
+  if (key === 'kind' && (value === 'fixed' || value === 'from' || value === 'unit')) return t(`sv.kind.${value}`)
+  if (key === 'status' && isKey(`jb.st.${value}`)) return t(`jb.st.${value}` as Key)
   if (key === 'kind' && (value === 'cash' || value === 'bank')) return t(`ms.kind.${value}`)
   if (Array.isArray(value)) {
     if (value.length === 0) return t('common.empty')

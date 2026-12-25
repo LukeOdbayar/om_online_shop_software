@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import type { Receipt, SaleKpis, SaleRow } from '../../../lib/api'
 import { useLang, useT } from '../../../lib/i18n/client'
 import { formatDateTime, formatMoney } from '../../../lib/format'
-import { paidByText, SALES_FILTERS, type SalesFilter } from '../../../lib/sales'
+import { paidByText, SALES_FILTERS, whatText, type SalesFilter } from '../../../lib/sales'
 import { Modal, PageHead, useToast } from '../../../components/ui'
 import { PaymentModal } from '../../../components/payment'
 import { PrintButton, ReceiptPaper } from '../../../components/receipt'
@@ -28,7 +28,7 @@ export default function SalesView({ sales, kpis, filter, receipt, canSell, canCu
   useLayoutEffect(() => () => setPaying(false), [])
 
   const q = search.trim().toLowerCase()
-  const rows = sales.filter((s) => !q || `${s.code} ${s.customer_name ?? t('sl.walkin')} ${s.what}`.toLowerCase().includes(q))
+  const rows = sales.filter((s) => !q || `${s.code} ${s.customer_name ?? t('sl.walkin')} ${whatText(s.what, t)}`.toLowerCase().includes(q))
 
   // The filter and the open receipt live in the address, so "back" and links to a receipt work.
   function go(nextFilter: SalesFilter, open?: string) {
@@ -113,7 +113,7 @@ export default function SalesView({ sales, kpis, filter, receipt, canSell, canCu
                     <div className="strong">{s.customer_name ?? t('sl.walkin')}</div>
                     {s.seller && <div className="muted small">{t('sl.soldBy', { name: s.seller })}</div>}
                   </td>
-                  <td>{s.what}</td>
+                  <td>{whatText(s.what, t)}</td>
                   <td className="right nowrap strong">{formatMoney(s.total)}</td>
                   <td>{paidByText(s.paid_by, t)}</td>
                   <td>
