@@ -13,9 +13,9 @@ import { PrintButton, ReceiptPaper } from '../../../components/receipt'
 import { SectionTabs, salesTabs } from '../../../components/section-tabs'
 import { paySale } from './actions'
 
-type Props = { sales: SaleRow[]; kpis: SaleKpis; filter: SalesFilter; receipt: Receipt | null; canSell: boolean; canCustomers: boolean }
+type Props = { sales: SaleRow[]; kpis: SaleKpis; filter: SalesFilter; receipt: Receipt | null; canSell: boolean; canCustomers: boolean; canReturns: boolean }
 
-export default function SalesView({ sales, kpis, filter, receipt, canSell, canCustomers }: Props) {
+export default function SalesView({ sales, kpis, filter, receipt, canSell, canCustomers, canReturns }: Props) {
   const t = useT()
   const lang = useLang()
   const router = useRouter()
@@ -39,7 +39,7 @@ export default function SalesView({ sales, kpis, filter, receipt, canSell, canCu
 
   return (
     <>
-      <SectionTabs tabs={salesTabs(true, canCustomers)} label="nav.salesSections" />
+      <SectionTabs tabs={salesTabs(true, canCustomers, canReturns)} label="nav.salesSections" />
       <PageHead title={t('sl.title')} subtitle={t('sl.subtitle')}>
         {canSell && (
           <Link href="/sales/new" className="btn btn-primary">

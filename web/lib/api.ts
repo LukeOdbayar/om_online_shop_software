@@ -241,13 +241,14 @@ export type Product = {
   category_name: string | null
   sell_price: number // 0 = not set
   stock_qty: number
+  broken_qty: number // came back broken, not for sale
   last_cost: number // 0 = not known yet
   min_stock: number // warn below this, 0 = no warning
   coming: number // in China orders not in stock yet
   version: number
 }
 
-export type StockReason = 'start' | 'china' | 'sale' | 'count' | 'broken' | 'lost' | 'used' | 'returned'
+export type StockReason = 'start' | 'china' | 'sale' | 'count' | 'broken' | 'lost' | 'used' | 'returned' | 'swap'
 
 export type StockMove = {
   id: string
@@ -262,6 +263,8 @@ export type StockMove = {
   sale_code: string | null
   job_id: string | null // the sale came from a service job
   job_code: string | null
+  return_id: string | null // swapped for a customer, or a broken one that came back (change 0)
+  return_code: string | null
   who: string
 }
 
@@ -323,10 +326,12 @@ export type Receipt = {
   total: number
   paid: number
   owes: number
-  items: { id: string; product_id: string | null; name: string; qty: number; price: number; warranty_months: number; warranty_until: string | null }[]
+  items: { id: string; product_id: string | null; name: string; qty: number; price: number; warranty_months: number; warranty_until: string | null; refunded: number }[]
   payments: { at: string; method: PayMethod; amount: number }[]
-  shop: { name: string; address: string; phone: string }
+  shop: Shop
 }
+
+export type Shop = { name: string; address: string; phone: string }
 
 export type SaleDone = {
   sale: Receipt
@@ -351,6 +356,67 @@ export type Customer = {
 }
 
 export type CustomerDetail = Customer & { sales: SaleRow[] }
+
+// ---------- Returns and repairs ----------
+export type ReturnStatus = 'checking' | 'waiting' | 'ready' | 'done'
+export type Outcome = 'repair' | 'swap' | 'refund' | 'china' | 'paid' | 'cantfix'
+export type ProblemType = 'no_power' | 'not_detected' | 'slow' | 'broken' | 'noise' | 'other'
+export type LeftThing = 'box' | 'cable' | 'bag'
+
+export type ReturnRow = {
+  id: string
+  code: string // R-0001
+  taken_in: string
+  customer_id: string | null
+  customer: string // empty = walk-in who left no name
+  phone: string
+  item: string
+  problem_type: ProblemType
+  problem: string
+  bought_here: boolean
+  warranty_until: string | null // null = no warranty
+  under_warranty: boolean // on the day it was taken in
+  status: ReturnStatus
+  outcome: Outcome | null // null = not decided
+  refund_amount: number | null
+  repair_price: number | null
+}
+
+export type ReturnKpis = { with_us: number; ready: number; warranty_cost: number; paid_repairs: number }
+
+export type Ticket = ReturnRow & {
+  serial: string
+  left_with_us: LeftThing[]
+  looks: string
+  found: string
+  parts_cost: number
+  swap_cost: number
+  refund_account: string
+  china_store: string
+  taken_by: string
+  sale: { id: string; code: string; sold_at: string; qty: number; price: number } | null // null = not bought here
+  refund_max: number // what can still be given back
+  product: { code: string; name: string; stock: number; broken: number; cost: number } | null // null = a service, or not bought here
+  repair_sale: { id: string; code: string } | null
+  events: { at: string; what: string; who: string }[] // oldest first
+  shop: Shop
+}
+
+export type FoundLine = {
+  id: string
+  name: string
+  is_product: boolean
+  qty: number
+  price: number
+  warranty_until: string | null
+  under_warranty: boolean // today
+  free: boolean // false = already with us, or refunded
+}
+
+export type FoundSale = { id: string; code: string; sold_at: string; customer: string; phone: string; lines: FoundLine[] }
+
+// Where a refund can be paid from, and the stores an item can go back to.
+export type ReturnOptions = { accounts: { id: string; name: string }[]; stores: { id: string; name: string }[]; shop: Shop }
 
 // ---------- Services and jobs ----------
 export type ServiceKind = 'fixed' | 'from' | 'unit' // one price, starting price, price per item
@@ -478,6 +544,8 @@ export type Profit = {
   no_cost_sales: number // sold for this much, but the cost is not known: no profit counted
   no_cost_count: number
   profit_from_sales: number
+  refunds: number // given back to customers
+  warranty_cost: number // new ones given for broken ones, and parts of free repairs
   other_income: number
   expenses: number
   profit: number

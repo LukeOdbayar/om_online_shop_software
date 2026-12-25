@@ -22,7 +22,7 @@ type queryer interface {
 // when the order is received, so before that they are matched by name.
 const productSelect = `
 	SELECT p.id, p.code, p.name, p.brand, c.code, c.name, p.sell_price, p.warranty_months,
-	       p.details, p.photo_url, p.stock_qty, p.last_cost, p.min_stock,
+	       p.details, p.photo_url, p.stock_qty, p.broken_qty, p.last_cost, p.min_stock,
 	       COALESCE((SELECT sum(i.qty)
 	                 FROM china_order_items i JOIN china_orders o ON o.id = i.order_id
 	                 WHERE i.deleted_at IS NULL AND o.deleted_at IS NULL AND o.status <> 'stock'
@@ -35,7 +35,7 @@ func scanProduct(row interface{ Scan(...any) error }) (Product, error) {
 	var p Product
 	var cat, catName sql.NullString
 	err := row.Scan(&p.ID, &p.Code, &p.Name, &p.Brand, &cat, &catName, &p.SellPrice, &p.WarrantyMonths,
-		&p.Details, &p.PhotoURL, &p.StockQty, &p.LastCost, &p.MinStock, &p.Coming,
+		&p.Details, &p.PhotoURL, &p.StockQty, &p.BrokenQty, &p.LastCost, &p.MinStock, &p.Coming,
 		&p.Version, &p.CreatedAt, &p.UpdatedAt)
 	if cat.Valid {
 		p.CategoryCode = &cat.String

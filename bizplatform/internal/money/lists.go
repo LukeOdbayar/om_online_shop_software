@@ -32,7 +32,8 @@ var lists = map[string]list{
 	"accounts": {"money_accounts", "x.kind", `
 		EXISTS (SELECT 1 FROM expenses WHERE account_id = x.id) OR
 		EXISTS (SELECT 1 FROM other_income WHERE account_id = x.id) OR
-		EXISTS (SELECT 1 FROM monthly_bills WHERE account_id = x.id)`},
+		EXISTS (SELECT 1 FROM monthly_bills WHERE account_id = x.id) OR
+		EXISTS (SELECT 1 FROM sale_refunds WHERE account_id = x.id)`},
 	"expense-types": {"expense_types", "''", `
 		EXISTS (SELECT 1 FROM expenses WHERE expense_type_id = x.id) OR
 		EXISTS (SELECT 1 FROM monthly_bills WHERE expense_type_id = x.id)`},

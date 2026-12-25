@@ -62,6 +62,7 @@ type ReceiptItem struct {
 	Price          int64   `json:"price"`
 	WarrantyMonths int     `json:"warranty_months"`
 	WarrantyUntil  *string `json:"warranty_until"` // 2027-12-24, null = no warranty
+	Refunded       int64   `json:"refunded"`       // money given back when it was returned
 }
 
 type Paid struct {
@@ -195,7 +196,8 @@ func loadReceipt(ctx context.Context, q queryer, id string) (Receipt, error) {
 		SELECT i.id, i.product_id, i.name, i.qty, i.price, i.warranty_months,
 		       CASE WHEN i.warranty_months > 0 THEN
 		         to_char((s.sold_at AT TIME ZONE $2)::date + make_interval(months => i.warranty_months), 'YYYY-MM-DD')
-		       END
+		       END,
+		       COALESCE((SELECT sum(amount) FROM sale_refunds WHERE sale_item_id = i.id AND deleted_at IS NULL), 0)::bigint
 		FROM sale_items i JOIN sales s ON s.id = i.sale_id
 		WHERE i.sale_id = $1 AND i.deleted_at IS NULL
 		ORDER BY i.line`, id, timeZone)
@@ -206,7 +208,7 @@ func loadReceipt(ctx context.Context, q queryer, id string) (Receipt, error) {
 	s.Items = []ReceiptItem{}
 	for items.Next() {
 		var it ReceiptItem
-		if err := items.Scan(&it.ID, &it.ProductID, &it.Name, &it.Qty, &it.Price, &it.WarrantyMonths, &it.WarrantyUntil); err != nil {
+		if err := items.Scan(&it.ID, &it.ProductID, &it.Name, &it.Qty, &it.Price, &it.WarrantyMonths, &it.WarrantyUntil, &it.Refunded); err != nil {
 			return s, err
 		}
 		s.Items = append(s.Items, it)
@@ -234,11 +236,18 @@ func loadReceipt(ctx context.Context, q queryer, id string) (Receipt, error) {
 		return s, err
 	}
 
-	err = q.QueryRowContext(ctx, `
+	s.Shop, err = LoadShop(ctx, q)
+	return s, err
+}
+
+// LoadShop gives what is printed at the top of receipts and repair tickets.
+func LoadShop(ctx context.Context, q queryer) (Shop, error) {
+	var s Shop
+	err := q.QueryRowContext(ctx, `
 		SELECT COALESCE(NULLIF(shop_name, ''), company_name),
 		       COALESCE(NULLIF(shop_address, ''), address),
 		       COALESCE(NULLIF(shop_phone, ''), phone)
-		FROM company_settings ORDER BY created_at LIMIT 1`).Scan(&s.Shop.Name, &s.Shop.Address, &s.Shop.Phone)
+		FROM company_settings ORDER BY created_at LIMIT 1`).Scan(&s.Name, &s.Address, &s.Phone)
 	if err == sql.ErrNoRows {
 		err = nil
 	}

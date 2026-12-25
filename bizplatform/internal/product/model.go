@@ -18,9 +18,10 @@ type Product struct {
 	CategoryName   *string   `json:"category_name"`
 	SellPrice      int64     `json:"sell_price"` // whole tögrög
 	StockQty       int       `json:"stock_qty"`
-	LastCost       int64     `json:"last_cost"` // real cost of one, 0 = not known yet
-	MinStock       int       `json:"min_stock"` // warn below this
-	Coming         int       `json:"coming"`    // in China orders not in stock yet
+	BrokenQty      int       `json:"broken_qty"` // came back broken, not for sale
+	LastCost       int64     `json:"last_cost"`  // real cost of one, 0 = not known yet
+	MinStock       int       `json:"min_stock"`  // warn below this
+	Coming         int       `json:"coming"`     // in China orders not in stock yet
 	WarrantyMonths int       `json:"warranty_months"`
 	Details        string    `json:"details"`
 	PhotoURL       string    `json:"photo_url"`

@@ -6,12 +6,12 @@ import { permissionLabel } from './perms'
 import { seedName } from './money'
 
 // Columns every table has; they are not interesting to show.
-const HIDDEN = new Set(['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'version', 'password_hash', 'bill_id', 'job_id', 'product_id', 'sale_id'])
+const HIDDEN = new Set(['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'version', 'password_hash', 'bill_id', 'job_id', 'product_id', 'sale_id', 'sale_item_id', 'return_id', 'repair_sale_id'])
 
-const MONEY = new Set(['sell_price', 'price', 'cost', 'total', 'amount', 'work_price'])
-const TIMES = new Set(['deleted_at', 'sold_at', 'paid_at', 'scheduled_at', 'started_at', 'finished_at'])
-const DAYS = new Set(['spent_on', 'received_on'])
-const CHOICES = new Set(['expense_type_id', 'income_type_id', 'account_id', 'service_id', 'customer_id', 'assignee_id']) // shown by name, not by id
+const MONEY = new Set(['sell_price', 'price', 'cost', 'total', 'amount', 'work_price', 'parts_cost', 'swap_cost', 'refund_amount', 'repair_price'])
+const TIMES = new Set(['deleted_at', 'sold_at', 'paid_at', 'scheduled_at', 'started_at', 'finished_at', 'decided_at', 'refunded_at'])
+const DAYS = new Set(['spent_on', 'received_on', 'warranty_until'])
+const CHOICES = new Set(['expense_type_id', 'income_type_id', 'account_id', 'service_id', 'customer_id', 'assignee_id', 'refund_account_id', 'china_store_id']) // shown by name, not by id
 
 type Json = Record<string, unknown>
 
@@ -63,11 +63,15 @@ function show(key: string, value: unknown, t: T, lang: Lang, names: Record<strin
   if (CHOICES.has(key)) return names[String(value)] ? seedName(names[String(value)], t) : t('common.empty')
   if (key === 'kind' && (value === 'fixed' || value === 'from' || value === 'unit')) return t(`sv.kind.${value}`)
   if (key === 'status' && isKey(`jb.st.${value}`)) return t(`jb.st.${value}` as Key)
+  if (key === 'status' && isKey(`rt.st.${value}`)) return t(`rt.st.${value}` as Key)
+  if (key === 'outcome' && isKey(`rt.out.${value}`)) return t(`rt.out.${value}` as Key)
+  if (key === 'problem_type' && isKey(`rt.problem.${value}`)) return t(`rt.problem.${value}` as Key)
   if (key === 'kind' && (value === 'cash' || value === 'bank')) return t(`ms.kind.${value}`)
   if (Array.isArray(value)) {
     if (value.length === 0) return t('common.empty')
     if (key === 'permissions') return value.map((v) => permissionLabel(String(v), t)).join(', ')
     if (key === 'roles') return value.map((v) => names[String(v)] ?? String(v)).join(', ')
+    if (key === 'left_with_us') return value.map((v) => (isKey(`rt.left.${v}`) ? t(`rt.left.${v}` as Key) : String(v))).join(', ')
     return value.join(', ')
   }
   if (typeof value === 'object') return JSON.stringify(value)

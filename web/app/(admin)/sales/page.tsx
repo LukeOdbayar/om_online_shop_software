@@ -27,7 +27,7 @@ async function SalesContent({ searchParams }: { searchParams: Search }) {
     apiGet<{ items: SaleRow[]; kpis: SaleKpis }>(`/api/v1/sales?filter=${filter}`),
     openReceipt(sp.open),
   ])
-  return <SalesView sales={data.items} kpis={data.kpis} filter={filter} receipt={receipt} canSell={can(me, 'sales:write')} canCustomers={can(me, 'customers:read')} />
+  return <SalesView sales={data.items} kpis={data.kpis} filter={filter} receipt={receipt} canSell={can(me, 'sales:write')} canCustomers={can(me, 'customers:read')} canReturns={can(me, 'returns:read')} />
 }
 
 export default function SalesPage({ searchParams }: { searchParams: Search }) {

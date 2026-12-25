@@ -2,12 +2,13 @@
 import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import PageLoading from '../../../../../components/page-loading'
+import PrintPage from '../../../../../components/print-page'
+import { ReceiptPaper } from '../../../../../components/receipt'
 import { NoAccess } from '../../../../../components/ui'
 import { ApiError, type Receipt } from '../../../../../lib/api'
 import { I18nProvider } from '../../../../../lib/i18n/client'
 import { getLang } from '../../../../../lib/i18n/server'
 import { apiGet, can, getMe } from '../../../../../lib/session'
-import PrintView from './print-view'
 
 type Params = Promise<{ id: string }>
 
@@ -29,7 +30,9 @@ async function ReceiptContent({ params }: { params: Params }) {
   }
   return (
     <I18nProvider lang={lang}>
-      <PrintView sale={sale} />
+      <PrintPage label="rc.print">
+        <ReceiptPaper sale={sale} />
+      </PrintPage>
     </I18nProvider>
   )
 }

@@ -56,9 +56,10 @@ export const MONEY_TABS: Tab[] = [
 ]
 
 // Only the pages this person may open.
-export function salesTabs(canSales: boolean, canCustomers: boolean): Tab[] {
+export function salesTabs(canSales: boolean, canCustomers: boolean, canReturns: boolean): Tab[] {
   return [
     ...(canSales ? [{ href: '/sales', label: 'nav.sales' } as Tab] : []),
     ...(canCustomers ? [{ href: '/customers', label: 'nav.customers' } as Tab] : []),
+    ...(canReturns ? [{ href: '/returns', label: 'nav.returns' } as Tab] : []),
   ]
 }

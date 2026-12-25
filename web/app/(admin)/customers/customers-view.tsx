@@ -3,11 +3,12 @@
 import { useLayoutEffect, useState, useTransition, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { Customer, CustomerDetail, CustomerKpis, CustomerType, JobRow } from '../../../lib/api'
+import type { Customer, CustomerDetail, CustomerKpis, CustomerType, JobRow, ReturnRow } from '../../../lib/api'
 import { errorText } from '../../../lib/i18n'
 import { useLang, useT } from '../../../lib/i18n/client'
 import { formatDateTime, formatMoney, formatStamp } from '../../../lib/format'
-import { whatText } from '../../../lib/sales'
+import { outcomeKey, problemKey, returnStatus } from '../../../lib/returns'
+import { itemName, whatText } from '../../../lib/sales'
 import { jobStatus, jobTitle } from '../../../lib/services'
 import { Modal, PageHead, useToast } from '../../../components/ui'
 import { PaymentModal } from '../../../components/payment'
@@ -25,9 +26,19 @@ const match: Record<Filter, (c: Customer) => boolean> = {
 const TYPES: CustomerType[] = ['person', 'company']
 const blank: CustomerInput = { type: 'person', name: '', phone: '', register_no: '', notes: '' }
 
-type Props = { customers: Customer[]; kpis: CustomerKpis; detail: CustomerDetail | null; jobs: JobRow[]; canEdit: boolean; canSell: boolean; canSales: boolean }
+type Props = {
+  customers: Customer[]
+  kpis: CustomerKpis
+  detail: CustomerDetail | null
+  jobs: JobRow[]
+  returns: ReturnRow[]
+  canEdit: boolean
+  canSell: boolean
+  canSales: boolean
+  canReturns: boolean
+}
 
-export default function CustomersView({ customers, kpis, detail, jobs, canEdit, canSell, canSales }: Props) {
+export default function CustomersView({ customers, kpis, detail, jobs, returns, canEdit, canSell, canSales, canReturns }: Props) {
   const t = useT()
   const lang = useLang()
   const router = useRouter()
@@ -78,7 +89,7 @@ export default function CustomersView({ customers, kpis, detail, jobs, canEdit, 
 
   return (
     <>
-      <SectionTabs tabs={salesTabs(canSales, true)} label="nav.salesSections" />
+      <SectionTabs tabs={salesTabs(canSales, true, canReturns)} label="nav.salesSections" />
       <PageHead title={t('cu.title')} subtitle={t('cu.subtitle')}>
         {canEdit && (
           <button type="button" className="btn btn-primary" onClick={() => openForm(null)}>
@@ -222,6 +233,31 @@ export default function CustomersView({ customers, kpis, detail, jobs, canEdit, 
                       </div>
                       <div className="right">
                         <div className="strong">{formatMoney(j.total)}</div>
+                        <span className={`pill ${status.color}`}>{t(status.label)}</span>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
+          {returns.length > 0 && (
+            <div>
+              <div className="label">{t('cu.returns')}</div>
+              <ul className="plain-list">
+                {returns.map((r) => {
+                  const status = returnStatus(r.status)
+                  return (
+                    <li key={r.id} className="fact-row">
+                      <div>
+                        <Link href={`/returns/${r.id}`} className="strong">
+                          {r.code} · {itemName(r.item, t)}
+                        </Link>
+                        <div className="muted small">
+                          {formatDateTime(r.taken_in, lang)} · {t(r.outcome ? outcomeKey(r.outcome) : problemKey(r.problem_type))}
+                        </div>
+                      </div>
+                      <div className="right">
                         <span className={`pill ${status.color}`}>{t(status.label)}</span>
                       </div>
                     </li>

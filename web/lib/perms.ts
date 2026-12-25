@@ -11,6 +11,7 @@ export const AREAS: { id: string; label: Key; hint: Key; kinds: Kind[] }[] = [
   { id: 'orders', label: 'area.orders', hint: 'area.orders.hint', kinds: ['read', 'write', 'delete'] },
   { id: 'sales', label: 'area.sales', hint: 'area.sales.hint', kinds: ['read', 'write', 'delete'] },
   { id: 'customers', label: 'area.customers', hint: 'area.customers.hint', kinds: ['read', 'write', 'delete'] },
+  { id: 'returns', label: 'area.returns', hint: 'area.returns.hint', kinds: ['read', 'write'] },
   { id: 'services', label: 'area.services', hint: 'area.services.hint', kinds: ['read', 'write', 'work'] },
   { id: 'money', label: 'area.money', hint: 'area.money.hint', kinds: ['read', 'write'] },
   { id: 'users', label: 'area.users', hint: 'area.users.hint', kinds: ['read', 'write'] },

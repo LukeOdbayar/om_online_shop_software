@@ -56,7 +56,7 @@ type lockedProduct struct {
 func ValidMethod(m string) bool { return slices.Contains(methods, m) }
 
 // Create saves a sale inside tx: the receipt with its lines, less stock, and the first payment.
-// The till and finished service jobs both use it.
+// The till, finished service jobs and paid repairs all use it.
 func Create(ctx context.Context, tx *sql.Tx, in NewSale) (Created, error) {
 	out := Created{Stock: []Changed{}}
 	if in.CustomerID != nil {

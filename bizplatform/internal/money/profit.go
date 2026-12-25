@@ -11,7 +11,9 @@ import (
 // Totals of one month. Always:
 //
 //	sales − cost_of_goods − no_cost_sales = profit_from_sales
-//	profit_from_sales + other_income − expenses = profit
+//	profit_from_sales − refunds − warranty_cost + other_income − expenses = profit
+//
+// What a refunded item cost stays counted: it came back broken.
 type Totals struct {
 	Sales           int64 `json:"sales"`
 	SalesCount      int   `json:"sales_count"`
@@ -19,6 +21,8 @@ type Totals struct {
 	NoCostSales     int64 `json:"no_cost_sales"` // sold for this much, but the cost is not known: no profit counted
 	NoCostCount     int   `json:"no_cost_count"`
 	ProfitFromSales int64 `json:"profit_from_sales"`
+	Refunds         int64 `json:"refunds"`       // given back to customers
+	WarrantyCost    int64 `json:"warranty_cost"` // new ones given for broken ones, and parts of free repairs
 	OtherIncome     int64 `json:"other_income"`
 	Expenses        int64 `json:"expenses"`
 	Profit          int64 `json:"profit"`
@@ -27,7 +31,7 @@ type Totals struct {
 type MonthRow struct {
 	Month    string `json:"month"`     // 2026-12
 	MoneyIn  int64  `json:"money_in"`  // sales + other income
-	MoneyOut int64  `json:"money_out"` // what the sold products cost + expenses
+	MoneyOut int64  `json:"money_out"` // what the sold products cost + refunds + warranty cost + expenses
 	Profit   int64  `json:"profit"`
 }
 
@@ -100,20 +104,26 @@ func (h *Handler) allMonths(ctx context.Context, chosen string) (Totals, []Month
 		), income AS (
 		  SELECT date_trunc('month', received_on)::date AS m, sum(amount) AS amount
 		  FROM other_income WHERE deleted_at IS NULL GROUP BY 1
+		), returned AS (
+		  SELECT date_trunc('month', at AT TIME ZONE $1)::date AS m, sum(refund) AS refunds, sum(warranty) AS warranty
+		  FROM return_costs GROUP BY 1
 		), months AS (
 		  SELECT generate_series(
-		    LEAST((SELECT min(m) FROM sold), (SELECT min(m) FROM spent), (SELECT min(m) FROM income), $2::date)::timestamp,
+		    LEAST((SELECT min(m) FROM sold), (SELECT min(m) FROM spent), (SELECT min(m) FROM income),
+		          (SELECT min(m) FROM returned), $2::date)::timestamp,
 		    $2::date::timestamp, interval '1 month')::date AS m
 		)
 		SELECT to_char(months.m, 'YYYY-MM'),
 		       COALESCE(sold.sales, 0)::bigint, COALESCE(sold.cnt, 0), COALESCE(sold.profit, 0)::bigint, COALESCE(sold.no_cost, 0)::bigint,
 		       COALESCE(lines.cost, 0)::bigint, COALESCE(lines.no_cost_sales, 0)::bigint,
-		       COALESCE(spent.amount, 0)::bigint, COALESCE(income.amount, 0)::bigint
+		       COALESCE(spent.amount, 0)::bigint, COALESCE(income.amount, 0)::bigint,
+		       COALESCE(returned.refunds, 0)::bigint, COALESCE(returned.warranty, 0)::bigint
 		FROM months
 		LEFT JOIN sold   ON sold.m   = months.m
 		LEFT JOIN lines  ON lines.m  = months.m
 		LEFT JOIN spent  ON spent.m  = months.m
 		LEFT JOIN income ON income.m = months.m
+		LEFT JOIN returned ON returned.m = months.m
 		ORDER BY months.m`, timeZone, monthOf(today()).Format(dayFormat))
 	if err != nil {
 		return found, nil, err
@@ -124,14 +134,14 @@ func (h *Handler) allMonths(ctx context.Context, chosen string) (Totals, []Month
 		var m string
 		var t Totals
 		if err := rows.Scan(&m, &t.Sales, &t.SalesCount, &t.ProfitFromSales, &t.NoCostCount,
-			&t.CostOfGoods, &t.NoCostSales, &t.Expenses, &t.OtherIncome); err != nil {
+			&t.CostOfGoods, &t.NoCostSales, &t.Expenses, &t.OtherIncome, &t.Refunds, &t.WarrantyCost); err != nil {
 			return found, nil, err
 		}
-		t.Profit = t.ProfitFromSales + t.OtherIncome - t.Expenses
+		t.Profit = t.ProfitFromSales - t.Refunds - t.WarrantyCost + t.OtherIncome - t.Expenses
 		if m == chosen {
 			found = t
 		}
-		months = append(months, MonthRow{m, t.Sales + t.OtherIncome, t.CostOfGoods + t.Expenses, t.Profit})
+		months = append(months, MonthRow{m, t.Sales + t.OtherIncome, t.CostOfGoods + t.Refunds + t.WarrantyCost + t.Expenses, t.Profit})
 	}
 	return found, months, rows.Err()
 }

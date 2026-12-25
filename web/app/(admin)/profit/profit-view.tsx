@@ -102,6 +102,17 @@ export default function ProfitView({ profit: p, first, thisMonth }: { profit: Pr
               <td className="right nowrap">{formatSigned(p.profit_from_sales)}</td>
             </tr>
             <tr>
+              <td>
+                {t('pf.row.refunds')}
+                <div className="muted small">{t('pf.row.refundsNote')}</div>
+              </td>
+              <td className="right nowrap">{formatMoney(p.refunds)}</td>
+            </tr>
+            <tr>
+              <td>{t('pf.row.warranty')}</td>
+              <td className="right nowrap">{formatMoney(p.warranty_cost)}</td>
+            </tr>
+            <tr>
               <td>{t('pf.row.income')}</td>
               <td className="right nowrap">{formatMoney(p.other_income)}</td>
             </tr>

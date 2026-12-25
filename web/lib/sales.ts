@@ -12,11 +12,17 @@ export function paidByText(methods: PayMethod[], t: T) {
   return methods.length ? methods.map((m) => t(methodKey(m))).join(', ') : t('common.empty')
 }
 
+// The name of a sold line. A paid repair is saved as "Repair: <item>", and services that came with
+// the program have a translation.
+export function itemName(name: string, t: T) {
+  return name.startsWith('Repair: ') ? t('rt.repairOf', { item: name.slice(8) }) : seedName(name, t)
+}
+
 // "Camera install ×1, SSD 1TB ×2": the services that came with the program are shown translated.
 export function whatText(what: string, t: T) {
   return what
     .split(', ')
-    .map((part) => part.replace(/^(.*)( ×\d+)$/, (_all, name: string, count: string) => seedName(name, t) + count))
+    .map((part) => part.replace(/^(.*)( ×\d+)$/, (_all, name: string, count: string) => itemName(name, t) + count))
     .join(', ')
 }
 
