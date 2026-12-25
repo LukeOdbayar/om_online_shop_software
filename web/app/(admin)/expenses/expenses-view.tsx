@@ -3,8 +3,9 @@
 import { useLayoutEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Expense, ExpenseTotals, MoneyChoice, MonthlyBill } from '../../../lib/api'
-import { formatDay, formatMoney, formatMonth, formatShortDay, monthName } from '../../../lib/format'
-import { errorText, type Lang, type T } from '../../../lib/i18n'
+import { formatDay, formatMoney, formatMonth, monthName } from '../../../lib/format'
+import { billStatus } from '../../../lib/bills'
+import { errorText } from '../../../lib/i18n'
 import { useLang, useT } from '../../../lib/i18n/client'
 import { seedName } from '../../../lib/money'
 import { MonthPills } from '../../../components/money'
@@ -23,18 +24,10 @@ type Props = {
   month: string // 2026-12 or "all"
   today: string
   canEdit: boolean
+  addNow: boolean // opened from Home with "Add expense"
 }
 
-function billStatus(b: MonthlyBill, t: T, lang: Lang) {
-  if (b.status === 'paid') return { color: 'status-stock', text: t('ex.bill.paid', { date: formatShortDay(b.paid_on ?? b.due_on, lang) }) }
-  const date = formatShortDay(b.due_on, lang)
-  if (b.status === 'late') return { color: 'status-bad', text: t('ex.bill.late', { date }) }
-  if (b.days_to === 0) return { color: 'status-arrived', text: t('ex.bill.today') }
-  if (b.days_to === 1) return { color: 'status-arrived', text: t('ex.bill.tomorrow', { date }) }
-  return { color: 'status-arrived', text: t('ex.bill.due', { date, n: b.days_to }) }
-}
-
-export default function ExpensesView({ expenses, totals, bills, billMonth, accounts, types, month, today, canEdit }: Props) {
+export default function ExpensesView({ expenses, totals, bills, billMonth, accounts, types, month, today, canEdit, addNow }: Props) {
   const t = useT()
   const lang = useLang()
   const router = useRouter()
@@ -45,8 +38,25 @@ export default function ExpensesView({ expenses, totals, bills, billMonth, accou
   const [pending, startTransition] = useTransition()
   const thisMonth = today.slice(0, 7)
 
+  const [seenAdd, setSeenAdd] = useState(false)
   // Next.js keeps this page alive when you leave it: don't come back to an open window.
-  useLayoutEffect(() => () => setOpen(null), [])
+  useLayoutEffect(
+    () => () => {
+      setOpen(null)
+      setSeenAdd(false)
+    },
+    [],
+  )
+
+  // "Add expense" on Home opens this page with ?add=1. The address is cleaned when the window closes.
+  if (seenAdd !== addNow) {
+    setSeenAdd(addNow)
+    if (addNow && canEdit) setOpen('new')
+  }
+  function close() {
+    setOpen(null)
+    if (addNow) router.replace('/expenses', { scroll: false })
+  }
 
   const q = search.trim().toLowerCase()
   const rows = expenses.filter((e) => (!type || e.expense_type_id === type) && (!q || `${e.code} ${e.what}`.toLowerCase().includes(q)))
@@ -201,9 +211,9 @@ export default function ExpensesView({ expenses, totals, bills, billMonth, accou
           accounts={accounts}
           types={types}
           today={today}
-          onClose={() => setOpen(null)}
+          onClose={close}
           onDone={(message) => {
-            setOpen(null)
+            close()
             toast.show(message)
           }}
         />

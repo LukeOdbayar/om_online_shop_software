@@ -18,15 +18,17 @@ type queryer interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// coming = items in China orders that are not in stock yet. Items get their product
-// when the order is received, so before that they are matched by name.
+// ComingSQL counts how many of product p are in China orders that are not in stock yet. Items get their
+// product when the order is received, so before that they are matched by name.
+const ComingSQL = `COALESCE((SELECT sum(i.qty)
+	                 FROM china_order_items i JOIN china_orders o ON o.id = i.order_id
+	                 WHERE i.deleted_at IS NULL AND o.deleted_at IS NULL AND o.status <> 'stock'
+	                   AND (i.product_id = p.id OR (i.product_id IS NULL AND lower(btrim(i.name)) = lower(p.name)))), 0)`
+
 const productSelect = `
 	SELECT p.id, p.code, p.name, p.brand, c.code, c.name, p.sell_price, p.warranty_months,
 	       p.details, p.photo_url, p.stock_qty, p.broken_qty, p.last_cost, p.min_stock,
-	       COALESCE((SELECT sum(i.qty)
-	                 FROM china_order_items i JOIN china_orders o ON o.id = i.order_id
-	                 WHERE i.deleted_at IS NULL AND o.deleted_at IS NULL AND o.status <> 'stock'
-	                   AND (i.product_id = p.id OR (i.product_id IS NULL AND lower(btrim(i.name)) = lower(p.name)))), 0),
+	       ` + ComingSQL + `,
 	       p.version, p.created_at, p.updated_at
 	FROM products p
 	LEFT JOIN product_categories c ON c.id = p.category_id`

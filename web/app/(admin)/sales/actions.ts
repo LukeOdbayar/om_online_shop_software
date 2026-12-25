@@ -16,6 +16,7 @@ export type NewSale = {
 export async function createSale(input: NewSale) {
   const res = await apiAction<SaleDone>('POST', '/api/v1/sales', input)
   if (res.ok) {
+    revalidatePath('/')
     revalidatePath('/sales')
     revalidatePath('/sales/new')
     revalidatePath('/customers')
@@ -32,6 +33,7 @@ export async function createSale(input: NewSale) {
 export async function paySale(id: string, amount: number, method: PayMethod) {
   const res = await apiAction<Receipt>('POST', `/api/v1/sales/${enc(id)}/payments`, { amount, method })
   if (res.ok) {
+    revalidatePath('/')
     revalidatePath('/sales')
     revalidatePath('/sales/new')
     revalidatePath('/customers')

@@ -6,7 +6,6 @@ export type Kind = 'read' | 'write' | 'work' | 'delete' // work = do a service j
 export const KINDS: Kind[] = ['read', 'write', 'work', 'delete']
 
 export const AREAS: { id: string; label: Key; hint: Key; kinds: Kind[] }[] = [
-  { id: 'dashboard', label: 'area.dashboard', hint: 'area.dashboard.hint', kinds: ['read'] },
   { id: 'products', label: 'area.products', hint: 'area.products.hint', kinds: ['read', 'write', 'delete'] },
   { id: 'orders', label: 'area.orders', hint: 'area.orders.hint', kinds: ['read', 'write', 'delete'] },
   { id: 'sales', label: 'area.sales', hint: 'area.sales.hint', kinds: ['read', 'write', 'delete'] },
@@ -21,8 +20,9 @@ export const AREAS: { id: string; label: Key; hint: Key; kinds: Kind[] }[] = [
   { id: 'logs', label: 'area.logs', hint: 'area.logs.hint', kinds: ['read'] },
 ]
 
-// No page uses these any more ("money" took their place); the names are for old rows in the activity log.
+// No page uses these any more ("money" took the place of two, and Home needs no permission of its own); the names are for old rows in the activity log.
 const OLD_AREAS: { id: string; label: Key }[] = [
+  { id: 'dashboard', label: 'area.dashboard' },
   { id: 'expenses', label: 'area.expenses' },
   { id: 'reports', label: 'area.reports' },
 ]

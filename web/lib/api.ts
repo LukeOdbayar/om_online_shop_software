@@ -63,8 +63,6 @@ export type Settings = {
 
 export type Policy = { idle_minutes: number; fast_login: boolean; min_password_length: number }
 
-export type Summary = { products: number; active_users: number; changes_today: number; logins_today: number }
-
 export class ApiError extends Error {
   status: number
   code: string
@@ -557,3 +555,38 @@ export type Profit = {
 }
 
 export type CustomerKpis = { customers: number; bought_month: number; owed_total: number; owed_count: number }
+
+// ---------- Home ----------
+// A part that is null is a part this person may not see.
+export type Home = {
+  can: { sell: boolean; take_in: boolean; book: boolean; add_expense: boolean; only_my_jobs: boolean }
+  today: {
+    sales: { total: number; count: number } | null
+    profit: { today: number; month: number } | null
+    owed: { total: number; count: number } | null
+    jobs: { today: number; next: number } | null
+  }
+  todos: HomeTodo[]
+  more_todos: number
+  jobs: HomeJob[] | null
+  next_job_id: string | null
+  china_on_the_way: { id: string; code: string; store: string; status: OrderStatus; what: string }[] | null
+  latest_sales: SaleRow[] | null
+}
+
+export type HomeJob = Pick<JobRow, 'id' | 'scheduled_at' | 'service' | 'kind' | 'qty' | 'customer' | 'assignee' | 'status'> & {
+  paid: boolean | null // null = not finished, or this person may not see money
+}
+
+type JobInfo = Pick<JobRow, 'service' | 'kind' | 'qty' | 'customer' | 'phone'>
+
+export type HomeTodo = { key: string; href: string; done: boolean } & (
+  | { type: 'job_today'; data: JobInfo & { scheduled_at: string; address: string; assignee: string; parts: string } }
+  | { type: 'return_ready'; data: { code: string; item: string; customer: string; phone: string } }
+  | { type: 'order_arrived'; data: { code: string; store: string; what: string } }
+  | { type: 'job_unpaid'; data: JobInfo & { code: string; owes: number } }
+  | { type: 'bill_due'; data: { name: string; amount: number; due_on: string; status: 'due' | 'late'; days_to: number } }
+  | { type: 'customer_debt'; data: { code: string; sold_at: string; customer: string; phone: string; owes: number } }
+  | { type: 'no_price'; data: { code: string; name: string; stock: number } }
+  | { type: 'low_stock'; data: { code: string; name: string; stock: number; min_stock: number; coming: number } }
+)

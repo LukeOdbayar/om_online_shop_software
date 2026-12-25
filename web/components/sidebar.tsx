@@ -14,7 +14,7 @@ const icon = (paths: ReactNode) => (
 )
 
 const ICONS = {
-  dashboard: icon(<><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>),
+  home: icon(<><path d="M3 11l9-8 9 8" /><path d="M5 9.5V21h14V9.5" /><path d="M10 21v-6h4v6" /></>),
   products: icon(<><path d="M21 8l-9-5-9 5 9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" /></>),
   orders: icon(<><path d="M2 6h12v10H2z" /><path d="M14 10h4l4 4v2h-8" /><circle cx="6.5" cy="18" r="2" /><circle cx="17.5" cy="18" r="2" /></>),
   sales: icon(<><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z" /><path d="M9 8h6" /><path d="M9 12h6" /></>),
@@ -60,8 +60,8 @@ export default function Sidebar({ name, permissions }: { name: string; permissio
       <div className="brand">{t('app.name')}</div>
 
       <Link href="/" className={isActive('/') ? 'nav-link active' : 'nav-link'} aria-current={isActive('/') ? 'page' : undefined}>
-        {ICONS.dashboard}
-        {t('nav.dashboard')}
+        {ICONS.home}
+        {t('nav.home')}
       </Link>
 
       <div className="nav-group">{t('nav.shop')}</div>

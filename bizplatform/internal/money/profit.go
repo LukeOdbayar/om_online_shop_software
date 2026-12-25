@@ -146,6 +146,23 @@ func (h *Handler) allMonths(ctx context.Context, chosen string) (Totals, []Month
 	return found, months, rows.Err()
 }
 
+// ProfitNow is the profit of today and of this month so far, added up the same way as allMonths.
+func ProfitNow(ctx context.Context, q queryer) (day, month int64, err error) {
+	now := today()
+	first := monthOf(now)
+	err = q.QueryRowContext(ctx, `
+		WITH moves AS (
+		  SELECT (sold_at AT TIME ZONE $1)::date AS on_day, profit AS amount FROM sale_totals
+		  UNION ALL SELECT (at AT TIME ZONE $1)::date, -(refund + warranty) FROM return_costs
+		  UNION ALL SELECT received_on, amount FROM other_income WHERE deleted_at IS NULL
+		  UNION ALL SELECT spent_on, -amount FROM expenses WHERE deleted_at IS NULL
+		)
+		SELECT COALESCE(sum(amount) FILTER (WHERE on_day = $2::date), 0)::bigint, COALESCE(sum(amount), 0)::bigint
+		FROM moves WHERE on_day >= $3::date AND on_day < $4::date`,
+		timeZone, now.Format(dayFormat), first.Format(dayFormat), first.AddDate(0, 1, 0).Format(dayFormat)).Scan(&day, &month)
+	return day, month, err
+}
+
 func (h *Handler) expensesByType(ctx context.Context, month time.Time) ([]Amount, error) {
 	rows, err := h.db.QueryContext(ctx, `
 		SELECT t.name, sum(e.amount)::bigint

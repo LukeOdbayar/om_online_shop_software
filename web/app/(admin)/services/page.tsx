@@ -1,4 +1,4 @@
-// Jobs. The address keeps the filter: /services?filter=unpaid
+// Jobs. The address keeps the filter: /services?filter=unpaid. ?book=1 opens "Book a job"
 import { Suspense } from 'react'
 import PageLoading from '../../../components/page-loading'
 import { NoAccess } from '../../../components/ui'
@@ -8,7 +8,7 @@ import { jobFilter } from '../../../lib/services'
 import { apiGet, can, getMe } from '../../../lib/session'
 import JobsView from './jobs-view'
 
-type Search = Promise<{ filter?: string }>
+type Search = Promise<{ filter?: string; book?: string }>
 
 async function JobsContent({ searchParams }: { searchParams: Search }) {
   const [me, sp] = await Promise.all([getMe(), searchParams])
@@ -23,7 +23,7 @@ async function JobsContent({ searchParams }: { searchParams: Search }) {
     canBook ? apiGet<BookOptions>('/api/v1/jobs/options') : null,
   ])
   const booking = services && customers && options ? { services: services.items.filter((s) => s.active), customers: customers.items, ...options } : null
-  return <JobsView jobs={data.items} kpis={data.kpis} filter={filter} today={todayUB()} booking={booking} canAddCustomer={can(me, 'customers:write')} />
+  return <JobsView jobs={data.items} kpis={data.kpis} filter={filter} today={todayUB()} booking={booking} canAddCustomer={can(me, 'customers:write')} bookNow={sp.book === '1'} />
 }
 
 export default function ServicesPage({ searchParams }: { searchParams: Search }) {

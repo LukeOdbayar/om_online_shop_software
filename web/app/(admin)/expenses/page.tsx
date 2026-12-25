@@ -1,4 +1,4 @@
-// Expenses. The address keeps the month: /expenses?month=2026-12 or ?month=all
+// Expenses. The address keeps the month: /expenses?month=2026-12 or ?month=all. ?add=1 opens "Add expense"
 import { Suspense } from 'react'
 import PageLoading from '../../../components/page-loading'
 import { NoAccess } from '../../../components/ui'
@@ -8,7 +8,7 @@ import { readMonthOrAll } from '../../../lib/money'
 import { apiGet, can, getMe } from '../../../lib/session'
 import ExpensesView from './expenses-view'
 
-type Search = Promise<{ month?: string }>
+type Search = Promise<{ month?: string; add?: string }>
 
 async function ExpensesContent({ searchParams }: { searchParams: Search }) {
   const [me, sp] = await Promise.all([getMe(), searchParams])
@@ -33,6 +33,7 @@ async function ExpensesContent({ searchParams }: { searchParams: Search }) {
       month={month}
       today={today}
       canEdit={can(me, 'money:write')}
+      addNow={sp.add === '1'}
     />
   )
 }

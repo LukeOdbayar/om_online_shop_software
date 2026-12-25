@@ -60,6 +60,13 @@ export function formatToday(lang: Lang) {
   return `${EN_DAYS[d.getUTCDay()]}, ${d.getUTCDate()} ${month} ${d.getUTCFullYear()}`
 }
 
+// By Mongolia time: morning until 12:00, afternoon until 18:00.
+export function greeting() {
+  const hour = ub(new Date()).getUTCHours()
+  if (hour < 12) return 'morning'
+  return hour < 18 ? 'afternoon' : 'evening'
+}
+
 export function formatMoney(value: unknown) {
   const n = Number(value)
   if (!Number.isFinite(n)) return String(value)

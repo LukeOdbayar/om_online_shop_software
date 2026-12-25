@@ -7,6 +7,7 @@ import type { Expense } from '../../../lib/api'
 const enc = encodeURIComponent
 
 function refresh() {
+  revalidatePath('/')
   revalidatePath('/expenses')
   revalidatePath('/profit')
   revalidatePath('/settings') // "used" accounts and types can't be deleted there

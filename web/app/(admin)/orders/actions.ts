@@ -7,6 +7,11 @@ import type { Cargo, ChinaStore, Order, ProductTest } from '../../../lib/api'
 
 const enc = encodeURIComponent
 
+function refresh() {
+  revalidatePath('/')
+  revalidatePath('/orders')
+}
+
 // ---------- Orders ----------
 export type NewOrder = {
   store_id: string
@@ -18,7 +23,7 @@ export type NewOrder = {
 
 export async function createOrder(input: NewOrder) {
   const res = await apiAction<Order>('POST', '/api/v1/china-orders', input)
-  if (res.ok) revalidatePath('/orders')
+  if (res.ok) refresh()
   return res
 }
 
@@ -37,19 +42,19 @@ export type OrderCosts = {
 
 export async function saveCosts(id: string, costs: OrderCosts) {
   const res = await apiAction<Order>('PUT', `/api/v1/china-orders/${enc(id)}/costs`, costs)
-  if (res.ok) revalidatePath('/orders')
+  if (res.ok) refresh()
   return res
 }
 
 export async function advanceOrder(id: string) {
   const res = await apiAction<Order>('POST', `/api/v1/china-orders/${enc(id)}/advance`)
-  if (res.ok) revalidatePath('/orders')
+  if (res.ok) refresh()
   return res
 }
 
 export async function receiveOrder(id: string, items: { id: string; good_qty: number }[], tool: string, notes: string) {
   const res = await apiAction<Order>('POST', `/api/v1/china-orders/${enc(id)}/receive`, { items, tool, notes })
-  if (res.ok) revalidatePath('/orders')
+  if (res.ok) refresh()
   return res
 }
 

@@ -7,6 +7,7 @@ import type { Busy, Job, PayMethod, Service, ServiceKind } from '../../../lib/ap
 const enc = encodeURIComponent
 
 function refresh(jobId?: string) {
+  revalidatePath('/')
   revalidatePath('/services')
   revalidatePath('/services/list')
   revalidatePath('/customers')

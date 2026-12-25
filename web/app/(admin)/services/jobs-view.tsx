@@ -20,9 +20,10 @@ type Props = {
   today: string
   booking: Booking | null // null = may not book
   canAddCustomer: boolean
+  bookNow: boolean // opened from Home with "Book a job"
 }
 
-export default function JobsView({ jobs, kpis, filter, today, booking, canAddCustomer }: Props) {
+export default function JobsView({ jobs, kpis, filter, today, booking, canAddCustomer, bookNow }: Props) {
   const t = useT()
   const lang = useLang()
   const router = useRouter()
@@ -30,8 +31,25 @@ export default function JobsView({ jobs, kpis, filter, today, booking, canAddCus
   const [open, setOpen] = useState(false)
   const [pending, startTransition] = useTransition()
 
+  const [seenBook, setSeenBook] = useState(false)
   // Next.js keeps this page alive when you leave it: don't come back to an open window.
-  useLayoutEffect(() => () => setOpen(false), [])
+  useLayoutEffect(
+    () => () => {
+      setOpen(false)
+      setSeenBook(false)
+    },
+    [],
+  )
+
+  // "Book a job" on Home opens this page with ?book=1. The address is cleaned when the window closes.
+  if (seenBook !== bookNow) {
+    setSeenBook(bookNow)
+    if (bookNow) setOpen(true)
+  }
+  function close() {
+    setOpen(false)
+    if (bookNow) router.replace('/services', { scroll: false })
+  }
 
   // The jobs come sorted by day, so a new day starts a new group.
   const days: { day: string; jobs: JobRow[] }[] = []
@@ -125,9 +143,9 @@ export default function JobsView({ jobs, kpis, filter, today, booking, canAddCus
           booking={booking}
           today={today}
           canAddCustomer={canAddCustomer}
-          onClose={() => setOpen(false)}
+          onClose={close}
           onBooked={(message) => {
-            setOpen(false)
+            close()
             toast.show(message)
           }}
         />

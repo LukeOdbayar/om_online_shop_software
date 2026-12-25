@@ -148,9 +148,17 @@ func (h *Handler) listSales(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	// The cards always count everything, whatever the filter is.
+	k, err := LoadKPIs(ctx, h.db)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "kpis": k})
+}
+
+// LoadKPIs counts everything, whatever the filter is. The Home page shows the same numbers.
+func LoadKPIs(ctx context.Context, q queryer) (KPIs, error) {
 	var k KPIs
-	err = h.db.QueryRowContext(ctx, `
+	err := q.QueryRowContext(ctx, `
 		WITH start AS (
 		  SELECT date_trunc('day',   now() AT TIME ZONE $1) AT TIME ZONE $1 AS today,
 		         date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1 AS month
@@ -166,10 +174,13 @@ func (h *Handler) listSales(w http.ResponseWriter, r *http.Request) error {
 		FROM sale_totals t CROSS JOIN start`, timeZone).Scan(
 		&k.TodayTotal, &k.TodayCount, &k.MonthTotal, &k.MonthCount, &k.MonthProfit, &k.MonthNoCost,
 		&k.OwedTotal, &k.OwedCustomers)
-	if err != nil {
-		return err
-	}
-	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "kpis": k})
+	return k, err
+}
+
+// Latest gives the newest n sales.
+func Latest(ctx context.Context, q queryer, n int) ([]Row, error) {
+	return queryRows(ctx, q, rowSelect+`
+		WHERE s.deleted_at IS NULL ORDER BY s.sold_at DESC, s.code DESC LIMIT $1`, n)
 }
 
 func loadReceipt(ctx context.Context, q queryer, id string) (Receipt, error) {

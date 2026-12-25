@@ -7,6 +7,7 @@ import type { CustomerDetail, CustomerType, PayMethod } from '../../../lib/api'
 const enc = encodeURIComponent
 
 function refresh() {
+  revalidatePath('/')
   revalidatePath('/customers')
   revalidatePath('/sales')
   revalidatePath('/sales/new')

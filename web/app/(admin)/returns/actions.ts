@@ -7,6 +7,7 @@ import type { FoundSale, LeftThing, Outcome, PayMethod, ProblemType, Ticket } fr
 const enc = encodeURIComponent
 
 function refresh(id?: string) {
+  revalidatePath('/')
   revalidatePath('/returns')
   revalidatePath('/returns/new')
   revalidatePath('/customers')

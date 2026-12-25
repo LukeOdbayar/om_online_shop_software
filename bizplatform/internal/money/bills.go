@@ -72,6 +72,13 @@ func loadBills(ctx context.Context, q queryer, month time.Time) ([]Bill, error) 
 	return items, rows.Err()
 }
 
+// BillsNow gives this month's bills, and the month they are for: "2026-12".
+func BillsNow(ctx context.Context, q queryer) ([]Bill, string, error) {
+	month := monthOf(today())
+	bills, err := loadBills(ctx, q, month)
+	return bills, month.Format("2006-01"), err
+}
+
 // GET /api/v1/monthly-bills?month=2026-12
 func (h *Handler) listBills(w http.ResponseWriter, r *http.Request) error {
 	month, err := readMonth(r.URL.Query().Get("month"), today())

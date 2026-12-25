@@ -17,7 +17,7 @@ import (
 	"bizplatform/internal/audit"
 	"bizplatform/internal/auth"
 	"bizplatform/internal/china"
-	"bizplatform/internal/dashboard"
+	"bizplatform/internal/home"
 	"bizplatform/internal/logs"
 	"bizplatform/internal/money"
 	"bizplatform/internal/platform/config"
@@ -105,12 +105,12 @@ func run(log *slog.Logger, store *logx.Store, started time.Time) error {
 	product.NewHandler(product.NewRepo(database)).Routes(mux, requireAuth)
 	audit.NewHandler(database).Routes(mux, requireAuth)
 	settings.NewHandler(settingsRepo).Routes(mux, requireAuth)
-	dashboard.NewHandler(database).Routes(mux, requireAuth)
 	china.NewHandler(database).Routes(mux, requireAuth)
 	sales.NewHandler(database).Routes(mux, requireAuth)
 	money.NewHandler(database).Routes(mux, requireAuth)
 	returns.NewHandler(database).Routes(mux, requireAuth)
 	services.NewHandler(database).Routes(mux, requireAuth)
+	home.NewHandler(database).Routes(mux, requireAuth)
 	logs.NewHandler(database, store, cfg.LogKey).Routes(mux, requireAuth)
 
 	handler := httpx.Chain(mux,

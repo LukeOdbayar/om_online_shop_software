@@ -7,6 +7,7 @@ import type { Product } from '../../../lib/api'
 const enc = encodeURIComponent
 
 function refresh(code?: string) {
+  revalidatePath('/')
   revalidatePath('/products')
   revalidatePath('/products/categories')
   if (code) revalidatePath(`/products/${enc(code)}`)
