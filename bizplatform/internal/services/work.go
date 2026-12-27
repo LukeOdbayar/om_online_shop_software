@@ -220,14 +220,16 @@ func (h *Handler) savePrice(w http.ResponseWriter, r *http.Request) error {
 
 // POST /api/v1/jobs/{id}/finish   {"method": "cash", "paid": 330000}, or {} when the customer pays later.
 // All in one go: the sale with the work and the parts, less stock, the payment, and the job is done.
+// "client_key" is optional. When the job was already finished with this key, the answer is that job (200).
 func (h *Handler) finishJob(w http.ResponseWriter, r *http.Request) error {
 	id, err := pathID(r, "id")
 	if err != nil {
 		return err
 	}
 	var in struct {
-		Method string `json:"method"`
-		Paid   int64  `json:"paid"`
+		Method    string `json:"method"`
+		Paid      int64  `json:"paid"`
+		ClientKey string `json:"client_key"`
 	}
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
@@ -238,7 +240,23 @@ func (h *Handler) finishJob(w http.ResponseWriter, r *http.Request) error {
 	if in.Paid < 0 || !sales.ValidMethod(in.Method) {
 		return httpx.BadRequest("Choose how it was paid")
 	}
-	err = h.inJob(r, id, []string{"working"}, func(ctx context.Context, tx *sql.Tx) error {
+	if len(in.ClientKey) > sales.MaxClientKey {
+		return httpx.BadRequest("The client_key is too long")
+	}
+	err = h.inJob(r, id, []string{"working", "done"}, func(ctx context.Context, tx *sql.Tx) error {
+		// Already done: fine when it is the same finish, sent again because the answer got lost.
+		var done, same bool
+		if err := tx.QueryRowContext(ctx, `
+			SELECT j.sale_id IS NOT NULL, COALESCE(s.client_key = $2, false)
+			FROM jobs j LEFT JOIN sales s ON s.id = j.sale_id WHERE j.id = $1`, id, in.ClientKey).Scan(&done, &same); err != nil {
+			return err
+		}
+		if same {
+			return nil
+		}
+		if done {
+			return errWrongStep
+		}
 		var code, customerID string
 		work := sales.Line{Qty: 1}
 		if err := tx.QueryRowContext(ctx, `
@@ -257,6 +275,7 @@ func (h *Handler) finishJob(w http.ResponseWriter, r *http.Request) error {
 			Paid:       in.Paid,
 			Lines:      append([]sales.Line{work}, parts...),
 			StockNote:  code,
+			ClientKey:  in.ClientKey,
 		})
 		if err != nil {
 			return err

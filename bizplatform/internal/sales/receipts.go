@@ -306,7 +306,7 @@ func (h *Handler) paySale(w http.ResponseWriter, r *http.Request) error {
 		if in.Amount > owes {
 			return ErrTooMuch
 		}
-		return addPayment(ctx, tx, id, in.Method, in.Amount)
+		return addPayment(ctx, tx, id, in.Method, in.Amount, "")
 	})
 	if err != nil {
 		return err

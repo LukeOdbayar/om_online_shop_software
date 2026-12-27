@@ -1,7 +1,8 @@
 // Taking the money: the lines, who buys, how they pay.
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { api, ApiError, type Customer, type NewSale, type PayMethod, type Product, type SaleDone } from './api'
+import { randomUUID } from 'expo-crypto'
+import { api, wasRefused, type Customer, type NewSale, type PayMethod, type Product, type SaleDone } from './api'
 import { Banner, Header } from './components/Blocks'
 import BigButton from './components/BigButton'
 import CustomerPicker from './components/CustomerPicker'
@@ -15,16 +16,16 @@ import { ui } from './ui'
 type Props = {
   lines: CartLine[]
   total: number
-  locked: boolean // it was sent and the answer got lost: it can only be sent again, not changed
+  locked: boolean // it was sent and there is no answer yet: it can only be sent again, not changed
   canCustomers: boolean
   onLess: (p: Product) => void
   onBack: () => void
-  onLost: (lines: CartLine[]) => void
+  onSend: (lines: CartLine[]) => void // from now on it is locked
   onRefused: () => void // the server said no: maybe the stock changed
   onDone: (sale: SaleDone) => void
 }
 
-export default function PayScreen({ lines, total, locked, canCustomers, onLess, onBack, onLost, onRefused, onDone }: Props) {
+export default function PayScreen({ lines, total, locked, canCustomers, onLess, onBack, onSend, onRefused, onDone }: Props) {
   const { t } = useI18n()
   const [customer, setCustomer] = useState<Customer | null>(null) // null = walk-in
   const [choosing, setChoosing] = useState(false)
@@ -32,8 +33,9 @@ export default function PayScreen({ lines, total, locked, canCustomers, onLess, 
   const [typed, setTyped] = useState<number | null>(null) // null = exactly the total
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const key = useRef('') // the same for every sending of one sale: the server saves it only once
-  const fixed = busy || locked
+  // Goes with the sale on every try, so the server saves it only once. A changed cart is a new sale.
+  const [clientKey, setClientKey] = useState(randomUUID)
+  const lost = locked && !busy // the answer never came
 
   // A walk-in customer pays by card or transfer always exactly the total, so there is nothing to type.
   const asksAmount = method === 'cash' || customer !== null
@@ -48,17 +50,15 @@ export default function PayScreen({ lines, total, locked, canCustomers, onLess, 
       paid,
       items: lines.map(({ product: p, qty }) => ({ product_id: p.id, name: p.name, qty, price: p.sell_price })),
     }
-    if (!locked) key.current = `${Date.now()}-${Math.random().toString(36).slice(2)}`
     setError('')
     setBusy(true)
+    onSend(lines)
     try {
-      onDone(await api.createSale(sale, key.current))
+      onDone(await api.createSale(sale, clientKey))
     } catch (e) {
-      if (e instanceof ApiError && e.status < 500) {
+      if (wasRefused(e)) {
         setError(errorText(t, e))
         onRefused()
-      } else {
-        onLost(lines)
       }
       setBusy(false)
     }
@@ -66,7 +66,7 @@ export default function PayScreen({ lines, total, locked, canCustomers, onLess, 
 
   return (
     <ScrollView contentContainerStyle={ui.page} keyboardShouldPersistTaps="handled">
-      <Header title={t('pay.title')} onBack={fixed ? undefined : onBack} />
+      <Header title={t('pay.title')} onBack={locked ? undefined : onBack} />
 
       <View style={ui.card}>
         {lines.map(({ product: p, qty }, i) => (
@@ -78,7 +78,16 @@ export default function PayScreen({ lines, total, locked, canCustomers, onLess, 
               </Text>
             </View>
             <Money value={qty * p.sell_price} />
-            <Pressable style={({ pressed }) => [ui.square, fixed && ui.off, pressed && ui.dim]} disabled={fixed} onPress={() => onLess(p)} accessibilityRole="button" accessibilityLabel={t('pay.less', { name: p.name })}>
+            <Pressable
+              style={({ pressed }) => [ui.square, locked && ui.off, pressed && ui.dim]}
+              disabled={locked}
+              onPress={() => {
+                setClientKey(randomUUID())
+                onLess(p)
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('pay.less', { name: p.name })}
+            >
               <Text style={ui.squareText}>−</Text>
             </Pressable>
           </View>
@@ -93,16 +102,16 @@ export default function PayScreen({ lines, total, locked, canCustomers, onLess, 
         <Text style={ui.note}>{t('pay.customer')}</Text>
         <Text style={ui.strong}>{customer ? `${customer.name} · ${customer.phone}` : t('common.walkin')}</Text>
         {customer && customer.owes > 0 && <Banner tone="yellow">{t('pay.already', { m: formatMoney(customer.owes) })}</Banner>}
-        {canCustomers && <BigButton title={t(customer ? 'pay.change' : 'pay.choose')} label={t('pay.choose')} kind="outline" disabled={fixed} onPress={() => setChoosing(true)} />}
+        {canCustomers && <BigButton title={t(customer ? 'pay.change' : 'pay.choose')} label={t('pay.choose')} kind="outline" disabled={locked} onPress={() => setChoosing(true)} />}
       </View>
 
       <View style={ui.card}>
         <Text style={ui.h2}>{t('pay.how')}</Text>
-        <MethodButtons value={method} onChange={setMethod} disabled={fixed} />
+        <MethodButtons value={method} onChange={setMethod} disabled={locked} />
         {asksAmount && (
           <View>
             <Text style={ui.label}>{t(method === 'cash' ? 'pay.received' : 'pay.now')}</Text>
-            <MoneyInput value={typed} onChange={setTyped} placeholder={group(total)} editable={!fixed} accessibilityLabel={t(method === 'cash' ? 'pay.received' : 'pay.now')} />
+            <MoneyInput value={typed} onChange={setTyped} placeholder={group(total)} editable={!locked} accessibilityLabel={t(method === 'cash' ? 'pay.received' : 'pay.now')} />
           </View>
         )}
         {problem !== '' && <Banner tone="red">{problem}</Banner>}
@@ -111,8 +120,8 @@ export default function PayScreen({ lines, total, locked, canCustomers, onLess, 
       </View>
 
       {error !== '' && <Banner tone="red">{error}</Banner>}
-      {locked && <Banner tone="yellow">{t('pay.lost')}</Banner>}
-      <BigButton title={t(locked ? 'common.again' : 'pay.finish')} kind="green" busy={busy} disabled={problem !== ''} onPress={finish} style={{ minHeight: 68 }} />
+      {lost && <Banner tone="yellow">{t('pay.lost')}</Banner>}
+      <BigButton title={t(lost ? 'pay.again' : 'pay.finish')} kind="green" busy={busy} disabled={problem !== ''} onPress={finish} style={{ minHeight: 68 }} />
 
       <CustomerPicker
         visible={choosing}

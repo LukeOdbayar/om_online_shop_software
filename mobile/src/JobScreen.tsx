@@ -1,7 +1,8 @@
 // One job, from "I'm here" to being paid. Everything is saved right away.
 import { useState } from 'react'
 import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { api, ApiError, type Job, type JobPart, type PayMethod } from './api'
+import { randomUUID } from 'expo-crypto'
+import { api, ApiError, wasRefused, type Job, type JobPart, type PayMethod } from './api'
 import { Badge, Banner, Header, Loading } from './components/Blocks'
 import BigButton from './components/BigButton'
 import MethodButtons from './components/MethodButtons'
@@ -24,6 +25,8 @@ export default function JobScreen({ id, active, onBack }: { id: string; active: 
   const [adding, setAdding] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [method, setMethod] = useState<PayMethod>('cash')
+  const [clientKey, setClientKey] = useState('') // goes with the payment on every try, so it is saved only once
+  const [sent, setSent] = useState<'paid' | 'later' | null>(null) // the button that was pressed, until the server has answered
 
   // Saves a change and shows the job as it is after it. Gives the job, or null when it did not work.
   async function run(save: () => Promise<Job>): Promise<Job | null> {
@@ -59,6 +62,7 @@ export default function JobScreen({ id, active, onBack }: { id: string; active: 
   const total = open ? workPrice + partsTotal : job.total
   const left = job.checks.filter((c) => !c.done).length
   const paying = finishing && job.status === 'working'
+  const lost = sent !== null && !busy // the answer never came: only the same button can be pressed again
 
   // Shows the tick at once and takes it back when it could not be saved.
   async function tick(checkId: string, done: boolean) {
@@ -93,12 +97,27 @@ export default function JobScreen({ id, active, onBack }: { id: string; active: 
   async function askPayment() {
     if (priceChanged && !(await savePrice())) return
     setError('')
+    if (!sent) setClientKey(randomUUID())
     setFinishing(true)
   }
 
-  async function finish(later: boolean) {
-    const done = await run(() => api.finishJob(id, later ? null : { method, paid: total }))
-    if (done) setFinishing(false)
+  async function finish(how: 'paid' | 'later') {
+    setError('')
+    setBusy(true)
+    setSent(how)
+    try {
+      setJob(await api.finishJob(id, how === 'later' ? null : { method, paid: total }, clientKey))
+      setSent(null)
+      setFinishing(false)
+    } catch (e) {
+      if (wasRefused(e)) {
+        setError(errorText(t, e))
+        setSent(null)
+        reload()
+      }
+    } finally {
+      setBusy(false)
+    }
   }
 
   function openLink(url: string, other?: string) {
@@ -244,14 +263,15 @@ export default function JobScreen({ id, active, onBack }: { id: string; active: 
             </View>
             <View style={ui.card}>
               <Text style={ui.h2}>{t('job.how', { name: job.customer })}</Text>
-              <MethodButtons value={method} onChange={setMethod} disabled={busy} />
-              <BigButton title={t('job.paid', { m: formatMoney(total) })} kind="green" busy={busy} style={{ minHeight: 68 }} onPress={() => finish(false)} />
+              <MethodButtons value={method} onChange={setMethod} disabled={busy || lost} />
+              <BigButton title={t('job.paid', { m: formatMoney(total) })} kind="green" busy={busy && sent !== 'later'} disabled={sent === 'later'} style={{ minHeight: 68 }} onPress={() => finish('paid')} />
             </View>
             <View style={ui.card}>
-              <BigButton title={t('job.later')} kind="outline" disabled={busy} onPress={() => finish(true)} />
+              <BigButton title={t('job.later')} kind="outline" busy={busy && sent === 'later'} disabled={sent === 'paid'} onPress={() => finish('later')} />
               <Text style={ui.note}>{t('job.laterNote', { name: job.customer, m: formatMoney(total) })}</Text>
             </View>
             {error !== '' && <Banner tone="red">{error}</Banner>}
+            {lost && <Banner tone="yellow">{t('job.lost')}</Banner>}
           </ScrollView>
         </Sheet>
       </ScrollView>

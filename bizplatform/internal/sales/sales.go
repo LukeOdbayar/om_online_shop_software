@@ -41,6 +41,8 @@ func (h *Handler) Routes(mux *http.ServeMux, requireAuth func(http.Handler) http
 const (
 	timeZone  = "Asia/Ulaanbaatar" // "today" means today in Mongolia
 	maxAmount = 1_000_000_000_000  // no single amount is bigger than this
+
+	MaxClientKey = 64 // letters in a client_key (the phone sends a UUID: 36)
 )
 
 var methods = []string{"cash", "card", "transfer", "qpay"}
@@ -110,8 +112,10 @@ func readPayment(r *http.Request) (payment, error) {
 	return in, nil
 }
 
-func addPayment(ctx context.Context, tx *sql.Tx, saleID, method string, amount int64) error {
+// clientKey is the one of the sale it is saved with, or "".
+func addPayment(ctx context.Context, tx *sql.Tx, saleID, method string, amount int64, clientKey string) error {
 	_, err := tx.ExecContext(ctx,
-		`INSERT INTO sale_payments (sale_id, method, amount) VALUES ($1, $2, $3)`, saleID, method, amount)
+		`INSERT INTO sale_payments (sale_id, method, amount, client_key) VALUES ($1, $2, $3, NULLIF($4, ''))`,
+		saleID, method, amount, clientKey)
 	return err
 }

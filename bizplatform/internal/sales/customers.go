@@ -249,7 +249,7 @@ func (h *Handler) payCustomer(w http.ResponseWriter, r *http.Request) error {
 				break
 			}
 			part := min(left, s.owes)
-			if err := addPayment(ctx, tx, s.id, in.Method, part); err != nil {
+			if err := addPayment(ctx, tx, s.id, in.Method, part, ""); err != nil {
 				return err
 			}
 			left -= part

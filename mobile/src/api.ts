@@ -28,6 +28,11 @@ export class ApiError extends Error {
 // There was no answer at all: no internet, or too slow.
 export class NoInternetError extends Error {}
 
+// true = our API looked at it and refused, so nothing was saved. With any other error it may be saved.
+export function wasRefused(e: unknown) {
+  return e instanceof ApiError && [400, 404, 409].includes(e.status) && e.code !== 'error'
+}
+
 type Options = { token?: string | null; seconds?: number }
 
 async function call<T>(method: string, path: string, body?: unknown, { token, seconds = 10 }: Options = {}): Promise<T> {
@@ -277,7 +282,8 @@ export const api = {
     (await my<Items<Product>>('GET', `/api/v1/products?barcode=${enc(barcode)}`)).items[0] ?? null,
   customers: async (q: string) => (await my<Items<Customer>>('GET', `/api/v1/customers?q=${enc(q)}`)).items,
   // The key makes it safe to send the same sale again when the answer got lost: it is saved only once.
-  createSale: (sale: NewSale, key: string) => my<SaleDone>('POST', '/api/v1/sales', { ...sale, key }, 20),
+  // clientKey: the same on every try, then it is saved only once
+  createSale: (sale: NewSale, clientKey: string) => my<SaleDone>('POST', '/api/v1/sales', { ...sale, client_key: clientKey }, 20),
 
   myJobs: async () => (await my<Items<JobRow>>('GET', '/api/v1/jobs?filter=mine')).items,
   job: (id: string) => my<Job>('GET', `/api/v1/jobs/${id}`),
@@ -287,8 +293,8 @@ export const api = {
   saveParts: (id: string, parts: { product_id: string; qty: number }[]) => my<Job>('PUT', `/api/v1/jobs/${id}/parts`, parts),
   saveWorkPrice: (id: string, price: number) => my<Job>('PUT', `/api/v1/jobs/${id}/price`, { work_price: price }),
   // Without a method the customer pays later.
-  finishJob: (id: string, payment: { method: PayMethod; paid: number } | null) =>
-    my<Job>('POST', `/api/v1/jobs/${id}/finish`, payment ?? {}, 20),
+  finishJob: (id: string, payment: { method: PayMethod; paid: number } | null, clientKey: string) =>
+    my<Job>('POST', `/api/v1/jobs/${id}/finish`, { ...payment, client_key: clientKey }, 20),
   sendJobPhoto: (id: string, uri: string) => sendPhoto<Job>(`/api/v1/jobs/${id}/photos`, uri),
   jobPhoto: (id: string, photoId: string) => ({
     uri: `${API_URL}/api/v1/jobs/${id}/photos/${photoId}`,

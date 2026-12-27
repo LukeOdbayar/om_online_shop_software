@@ -31,8 +31,8 @@ export default function SellScreen({ active, setBack, canCustomers }: TabProps &
   const [message, setMessage] = useState<{ tone: Tone; text: string } | null>(null)
   const [paying, setPaying] = useState(false)
   const [done, setDone] = useState<SaleDone | null>(null)
-  // A sale that was sent, but the answer got lost. It must be sent again exactly the same, or it could be
-  // sold twice. So it can't change until the server answers, also when the stock goes down in the meantime.
+  // The sale that was sent, until the server has answered. When the answer gets lost it must be sent again
+  // exactly the same, or it could be sold twice. So it can't change, also when the stock goes down meanwhile.
   const [sent, setSent] = useState<CartLine[] | null>(null)
 
   useEffect(() => {
@@ -46,6 +46,11 @@ export default function SellScreen({ active, setBack, canCustomers }: TabProps &
       .filter((p) => cart[p.id] && p.sell_price > 0)
       .map((product) => ({ product, qty: Math.min(cart[product.id], product.stock_qty) }))
       .filter((l) => l.qty > 0)
+  const empty = lines.length === 0
+  useEffect(() => {
+    if (empty) setPaying(false) // the last line was taken off
+  }, [empty])
+
   const inCart = (p: Product) => lines.find((l) => l.product.id === p.id)?.qty ?? 0
   const count = lines.reduce((s, l) => s + l.qty, 0)
   const total = lines.reduce((s, l) => s + l.qty * l.product.sell_price, 0)
@@ -102,7 +107,7 @@ export default function SellScreen({ active, setBack, canCustomers }: TabProps &
     )
   }
 
-  if (paying && lines.length > 0) {
+  if (paying && !empty) {
     return (
       <PayScreen
         lines={lines}
@@ -111,7 +116,7 @@ export default function SellScreen({ active, setBack, canCustomers }: TabProps &
         canCustomers={canCustomers}
         onLess={(p) => change(p, -1)}
         onBack={() => setPaying(false)}
-        onLost={setSent}
+        onSend={setSent}
         onRefused={() => {
           setSent(null)
           reload()
