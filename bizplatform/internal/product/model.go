@@ -14,6 +14,7 @@ type Product struct {
 	Code           string    `json:"code"` // P-001
 	Name           string    `json:"name"`
 	Brand          string    `json:"brand"`
+	Barcode        *string   `json:"barcode"`       // printed on the box, null = none
 	CategoryCode   *string   `json:"category_code"` // C-01, or null
 	CategoryName   *string   `json:"category_name"`
 	SellPrice      int64     `json:"sell_price"` // whole tögrög
@@ -36,6 +37,7 @@ type ProductInput struct {
 	Code           *string `json:"code"`
 	Name           *string `json:"name"`
 	Brand          *string `json:"brand"`
+	Barcode        *string `json:"barcode"` // "" = none
 	CategoryCode   *string `json:"category_code"`
 	SellPrice      *int64  `json:"sell_price"`
 	WarrantyMonths *int    `json:"warranty_months"`
@@ -58,6 +60,14 @@ func (in ProductInput) apply(p *Product) {
 	}
 	if in.Brand != nil {
 		p.Brand = strings.TrimSpace(*in.Brand)
+	}
+	if in.Barcode != nil {
+		b := strings.TrimSpace(*in.Barcode)
+		if b == "" {
+			p.Barcode = nil
+		} else {
+			p.Barcode = &b
+		}
 	}
 	if in.CategoryCode != nil {
 		c := strings.TrimSpace(*in.CategoryCode)
@@ -90,6 +100,8 @@ func (p Product) validate() error {
 		return httpx.BadRequest("Code is too long (max 32 characters)")
 	case p.Name == "" || len(p.Name) > 200:
 		return httpx.BadRequest("Name is required (max 200 characters)")
+	case p.Barcode != nil && len(*p.Barcode) > 64:
+		return httpx.BadRequest("Barcode is too long (max 64 characters)")
 	case p.SellPrice < 0:
 		return httpx.BadRequest("Sell price can't be negative")
 	case p.WarrantyMonths < 0 || p.WarrantyMonths > 120:

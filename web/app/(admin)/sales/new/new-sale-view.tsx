@@ -73,7 +73,7 @@ export default function NewSaleView({ products, customers, chosen, canSeeSales }
   const inCart = (id: string) => lines.find((l) => l.product_id === id)?.qty ?? 0
 
   const q = search.trim().toLowerCase()
-  const shown = products.filter((p) => !q || `${p.code} ${p.name} ${p.brand}`.toLowerCase().includes(q))
+  const shown = products.filter((p) => !q || `${p.code} ${p.name} ${p.brand}`.toLowerCase().includes(q) || p.barcode?.toLowerCase() === q)
 
   function addProduct(p: Product) {
     setError('')

@@ -6,7 +6,7 @@ import { permissionLabel } from './perms'
 import { seedName } from './money'
 
 // Columns every table has; they are not interesting to show.
-const HIDDEN = new Set(['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'version', 'password_hash', 'bill_id', 'job_id', 'product_id', 'sale_id', 'sale_item_id', 'return_id', 'repair_sale_id'])
+const HIDDEN = new Set(['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'version', 'password_hash', 'bill_id', 'job_id', 'product_id', 'sale_id', 'sale_item_id', 'return_id', 'repair_sale_id', 'client_key'])
 
 const MONEY = new Set(['sell_price', 'price', 'cost', 'total', 'amount', 'work_price', 'parts_cost', 'swap_cost', 'refund_amount', 'repair_price'])
 const TIMES = new Set(['deleted_at', 'sold_at', 'paid_at', 'scheduled_at', 'started_at', 'finished_at', 'decided_at', 'refunded_at'])

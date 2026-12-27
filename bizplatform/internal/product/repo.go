@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"net/http"
+	"strings"
 
 	"bizplatform/internal/platform/db"
 	"bizplatform/internal/platform/httpx"
@@ -26,7 +28,7 @@ const ComingSQL = `COALESCE((SELECT sum(i.qty)
 	                   AND (i.product_id = p.id OR (i.product_id IS NULL AND lower(btrim(i.name)) = lower(p.name)))), 0)`
 
 const productSelect = `
-	SELECT p.id, p.code, p.name, p.brand, c.code, c.name, p.sell_price, p.warranty_months,
+	SELECT p.id, p.code, p.name, p.brand, p.barcode, c.code, c.name, p.sell_price, p.warranty_months,
 	       p.details, p.photo_url, p.stock_qty, p.broken_qty, p.last_cost, p.min_stock,
 	       ` + ComingSQL + `,
 	       p.version, p.created_at, p.updated_at
@@ -36,7 +38,7 @@ const productSelect = `
 func scanProduct(row interface{ Scan(...any) error }) (Product, error) {
 	var p Product
 	var cat, catName sql.NullString
-	err := row.Scan(&p.ID, &p.Code, &p.Name, &p.Brand, &cat, &catName, &p.SellPrice, &p.WarrantyMonths,
+	err := row.Scan(&p.ID, &p.Code, &p.Name, &p.Brand, &p.Barcode, &cat, &catName, &p.SellPrice, &p.WarrantyMonths,
 		&p.Details, &p.PhotoURL, &p.StockQty, &p.BrokenQty, &p.LastCost, &p.MinStock, &p.Coming,
 		&p.Version, &p.CreatedAt, &p.UpdatedAt)
 	if cat.Valid {
@@ -47,13 +49,15 @@ func scanProduct(row interface{ Scan(...any) error }) (Product, error) {
 }
 
 // List returns up to limit products after the cursor (a product code), sorted by code.
-func (r *Repo) List(ctx context.Context, categoryCode, cursor string, limit int) ([]Product, error) {
+// With a barcode it is only the product with exactly this barcode.
+func (r *Repo) List(ctx context.Context, categoryCode, barcode, cursor string, limit int) ([]Product, error) {
 	rows, err := r.db.QueryContext(ctx, productSelect+`
 		WHERE p.deleted_at IS NULL
 		  AND p.code > $1
 		  AND ($2 = '' OR c.code = $2)
+		  AND ($3 = '' OR p.barcode = $3)
 		ORDER BY p.code
-		LIMIT $3`, cursor, categoryCode, limit)
+		LIMIT $4`, cursor, categoryCode, barcode, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -95,12 +99,12 @@ func (r *Repo) Create(ctx context.Context, actorID string, p Product, startStock
 		var id string
 		err = tx.QueryRowContext(ctx, `
 			INSERT INTO products (code, name, brand, category_id, sell_price, warranty_months, details, photo_url,
-			                      min_stock, stock_qty, last_cost)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+			                      min_stock, stock_qty, last_cost, barcode)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
 			p.Code, p.Name, p.Brand, catID, p.SellPrice, p.WarrantyMonths, p.Details, p.PhotoURL,
-			p.MinStock, startStock, cost).Scan(&id)
+			p.MinStock, startStock, cost, p.Barcode).Scan(&id)
 		if db.SQLState(err) == db.UniqueViolation {
-			return httpx.Conflict("Product code " + p.Code + " already exists")
+			return alreadyUsed(err, p.Code)
 		}
 		if err != nil {
 			return err
@@ -162,12 +166,12 @@ func (r *Repo) Update(ctx context.Context, actorID, code string, version int, in
 		res, err := tx.ExecContext(ctx, `
 			UPDATE products
 			SET code = $1, name = $2, brand = $3, category_id = $4, sell_price = $5,
-			    warranty_months = $6, details = $7, photo_url = $8, min_stock = $9
-			WHERE id = $10 AND version = $11 AND deleted_at IS NULL`,
+			    warranty_months = $6, details = $7, photo_url = $8, min_stock = $9, barcode = $10
+			WHERE id = $11 AND version = $12 AND deleted_at IS NULL`,
 			p.Code, p.Name, p.Brand, catID, p.SellPrice, p.WarrantyMonths, p.Details, p.PhotoURL,
-			p.MinStock, p.ID, version)
+			p.MinStock, p.Barcode, p.ID, version)
 		if db.SQLState(err) == db.UniqueViolation {
-			return httpx.Conflict("Product code " + p.Code + " already exists")
+			return alreadyUsed(err, p.Code)
 		}
 		if err != nil {
 			return err
@@ -196,7 +200,18 @@ func (r *Repo) Delete(ctx context.Context, actorID, code string) error {
 	})
 }
 
-var errStale = httpx.Conflict("Someone else changed this product. Reload it and try again.")
+var (
+	errStale        = httpx.Conflict("Someone else changed this product. Reload it and try again.")
+	errBarcodeTaken = httpx.NewError(http.StatusConflict, "barcode_taken", "Another product already has this barcode")
+)
+
+// alreadyUsed says which of the two unique things another product already has.
+func alreadyUsed(err error, code string) error {
+	if strings.Contains(err.Error(), "products_barcode_uq") {
+		return errBarcodeTaken
+	}
+	return httpx.Conflict("Product code " + code + " already exists")
+}
 
 func categoryID(ctx context.Context, q queryer, code *string) (*string, error) {
 	if code == nil {

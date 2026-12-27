@@ -25,8 +25,19 @@ export async function setMinStock(code: string, minStock: number) {
   return res
 }
 
+// Saving other fields needs the newest version of the product: every sale makes a new one.
+export async function setBarcode(code: string, barcode: string) {
+  const path = `/api/v1/products/${enc(code)}`
+  const now = await apiAction<Product>('GET', path)
+  if (!now.ok) return now
+  const res = await apiAction<Product>('PATCH', path, { barcode }, { 'If-Match': `"${now.data.version}"` })
+  if (res.ok) refresh(code)
+  return res
+}
+
 export type NewProduct = {
   name: string
+  barcode: string // '' = none
   category_code: string // '' = none
   cost: number
   sell_price: number

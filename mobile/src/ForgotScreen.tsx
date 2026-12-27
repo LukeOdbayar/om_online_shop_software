@@ -1,19 +1,21 @@
 import { Pressable, ScrollView, Text } from 'react-native'
+import { useI18n } from './i18n'
 import { ui } from './ui'
 
 export default function ForgotScreen({ onBack }: { onBack: () => void }) {
+  const { t } = useI18n()
   return (
     <ScrollView contentContainerStyle={ui.screen}>
       <Text style={ui.title} accessibilityRole="header">
-        Нууц үгээ мартсан уу?
+        {t('login.forgot')}
       </Text>
-      <Text style={ui.text}>Дэлгүүрийн эзэнд хандана уу. Тэр танд шинэ нууц үг өгнө.</Text>
+      <Text style={ui.text}>{t('login.forgotText')}</Text>
       <Pressable
         style={({ pressed }) => [ui.btn, ui.btnOutline, pressed && ui.dim]}
         onPress={onBack}
         accessibilityRole="button"
       >
-        <Text style={ui.btnOutlineText}>Нэвтрэх рүү буцах</Text>
+        <Text style={ui.btnOutlineText}>{t('login.back')}</Text>
       </Pressable>
     </ScrollView>
   )

@@ -1,5 +1,6 @@
 'use client'
 // The receipt itself: in the pop-up window, after a sale, and on paper.
+import { QRCodeSVG } from 'qrcode.react'
 import type { Receipt } from '../lib/api'
 import { useLang, useT } from '../lib/i18n/client'
 import { formatDay, formatMoney, formatStamp } from '../lib/format'
@@ -58,6 +59,10 @@ export function ReceiptPaper({ sale }: { sale: Receipt }) {
         )}
       </div>
       <div className="receipt-part center">{t('rc.thanks')}</div>
+      {/* The phone app reads this when an item is brought back. */}
+      <div className="receipt-qr">
+        <QRCodeSVG value={sale.code} size={96} marginSize={4} level="M" title={t('rc.qr', { code: sale.code })} />
+      </div>
     </div>
   )
 }

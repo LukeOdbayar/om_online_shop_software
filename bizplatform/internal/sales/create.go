@@ -27,6 +27,7 @@ type NewSale struct {
 	Paid       int64 // money received
 	Lines      []Line
 	StockNote  string // on the stock moves. Empty = the receipt number
+	Key        string // made by the phone, so a sale that is sent twice is saved once. Empty = no key
 }
 
 // Created is what Create made.
@@ -123,8 +124,8 @@ func Create(ctx context.Context, tx *sql.Tx, in NewSale) (Created, error) {
 
 	var code string
 	if err := tx.QueryRowContext(ctx,
-		`INSERT INTO sales (customer_id, method, total) VALUES ($1, $2, $3) RETURNING id, code`,
-		in.CustomerID, in.Method, out.Total).Scan(&out.ID, &code); err != nil {
+		`INSERT INTO sales (customer_id, method, total, client_key) VALUES ($1, $2, $3, NULLIF($4, '')) RETURNING id, code`,
+		in.CustomerID, in.Method, out.Total, in.Key).Scan(&out.ID, &code); err != nil {
 		return out, err
 	}
 	note := in.StockNote
@@ -165,17 +166,21 @@ func Create(ctx context.Context, tx *sql.Tx, in NewSale) (Created, error) {
 
 // POST /api/v1/sales
 // "paid" is the money received. Cash can be more than the total: the answer has the change to give.
+// "key" is optional. When a sale with this key is already saved, the answer is that sale (200, not 201).
 func (h *Handler) createSale(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		CustomerID *string `json:"customer_id"`
 		Method     string  `json:"method"`
 		Paid       int64   `json:"paid"`
 		Items      []Line  `json:"items"`
+		Key        string  `json:"key"`
 	}
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
 	}
 	switch {
+	case len(in.Key) > 64:
+		return httpx.BadRequest("The key is too long")
 	case in.CustomerID != nil && !isUUID(*in.CustomerID):
 		return httpx.BadRequest("Choose a customer")
 	case !ValidMethod(in.Method):
@@ -200,9 +205,25 @@ func (h *Handler) createSale(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	ctx := r.Context()
+	status := http.StatusCreated
 	var made Created
 	err := h.db.Tx(ctx, actor(r), func(tx *sql.Tx) (err error) {
-		made, err = Create(ctx, tx, NewSale{CustomerID: in.CustomerID, Method: in.Method, Paid: in.Paid, Lines: in.Items})
+		if in.Key != "" {
+			// Both sendings can arrive at the same moment: the second one waits here for the first.
+			if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, in.Key); err != nil {
+				return err
+			}
+			err := tx.QueryRowContext(ctx, `SELECT id, total FROM sales WHERE client_key = $1 AND created_by = $2`,
+				in.Key, actor(r)).Scan(&made.ID, &made.Total)
+			if err == nil {
+				status, made.Stock = http.StatusOK, []Changed{}
+				return nil
+			}
+			if err != sql.ErrNoRows {
+				return err
+			}
+		}
+		made, err = Create(ctx, tx, NewSale{CustomerID: in.CustomerID, Method: in.Method, Paid: in.Paid, Lines: in.Items, Key: in.Key})
 		return err
 	})
 	if err != nil {
@@ -212,7 +233,7 @@ func (h *Handler) createSale(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusCreated, map[string]any{
+	return httpx.WriteJSON(w, status, map[string]any{
 		"sale":   s,
 		"change": max(in.Paid-made.Total, 0),
 		"stock":  made.Stock,

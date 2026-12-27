@@ -30,7 +30,8 @@ type Ticket struct {
 	Product       *Product   `json:"product"`     // null = a service, or not bought here
 	RepairSale    *SaleRef   `json:"repair_sale"` // the sale of a collected paid repair
 	Events        []Event    `json:"events"`      // oldest first
-	Shop          sales.Shop `json:"shop"`        // printed at the top of the ticket
+	Photos        []Photo    `json:"photos"`
+	Shop          sales.Shop `json:"shop"` // printed at the top of the ticket
 }
 
 type SaleRef struct {
@@ -51,6 +52,11 @@ type Product struct {
 	Stock  int    `json:"stock"`
 	Broken int    `json:"broken"`
 	Cost   int64  `json:"cost"` // of one, 0 = not known
+}
+
+type Photo struct {
+	ID string    `json:"id"`
+	At time.Time `json:"at"`
 }
 
 type Event struct {
@@ -142,6 +148,23 @@ func loadTicket(ctx context.Context, q queryer, id string) (Ticket, error) {
 		t.Events = append(t.Events, e)
 	}
 	if err := events.Err(); err != nil {
+		return t, err
+	}
+
+	t.Photos = []Photo{}
+	photos, err := q.QueryContext(ctx, `SELECT id, created_at FROM return_photos WHERE return_id = $1 ORDER BY created_at, id`, id)
+	if err != nil {
+		return t, err
+	}
+	defer photos.Close()
+	for photos.Next() {
+		var p Photo
+		if err := photos.Scan(&p.ID, &p.At); err != nil {
+			return t, err
+		}
+		t.Photos = append(t.Photos, p)
+	}
+	if err := photos.Err(); err != nil {
 		return t, err
 	}
 	t.Shop, err = sales.LoadShop(ctx, q)

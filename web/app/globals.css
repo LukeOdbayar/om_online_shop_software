@@ -673,6 +673,7 @@ a.tab { display: inline-flex; align-items: center; text-decoration: none; }
 .receipt-item + .receipt-item { margin-top: 8px; }
 .receipt-total { font-size: 21px; font-weight: 700; }
 .receipt-owes { color: #b42318; font-weight: 700; }
+.receipt-qr { display: flex; justify-content: center; }
 
 /* Receipt paper, 80 mm wide (/sales/<id>/receipt). The paper length is set in print-view.tsx. */
 .print-page { min-height: 100vh; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 20px; }

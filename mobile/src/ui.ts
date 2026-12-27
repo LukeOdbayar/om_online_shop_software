@@ -9,6 +9,12 @@ export const colors = {
   blueSoft: '#EEF2F8',
   red: '#B42318',
   redSoft: '#FEF3F2',
+  green: '#067647',
+  greenSoft: '#ECFDF3',
+  yellow: '#8A4B00',
+  yellowSoft: '#FFF6DB',
+  line: '#D5DAE3',
+  page: '#F5F7FB',
   white: '#FFFFFF',
 }
 
@@ -56,4 +62,21 @@ export const ui = StyleSheet.create({
   dim: { opacity: 0.7 },
   link: { minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   linkText: { color: colors.blue, fontSize: 17, fontWeight: '600', textDecorationLine: 'underline' },
+
+  // The screens after login
+  page: { flexGrow: 1, padding: 16, paddingBottom: 32, gap: 16 },
+  h1: { fontSize: 26, fontWeight: '700', color: colors.text },
+  h2: { fontSize: 20, fontWeight: '700', color: colors.text },
+  body: { fontSize: 17, lineHeight: 25, color: colors.text },
+  strong: { fontSize: 17, lineHeight: 25, fontWeight: '700', color: colors.text },
+  note: { fontSize: 16, lineHeight: 23, color: colors.muted },
+  big: { fontSize: 24, fontWeight: '700', color: colors.text },
+  card: { backgroundColor: colors.white, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  grow: { flex: 1, minWidth: 0 },
+  split: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12 },
+  square: { width: 52, height: 52, borderRadius: 12, borderWidth: 2, borderColor: colors.blue, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+  squareText: { fontSize: 26, lineHeight: 30, fontWeight: '700', color: colors.blue },
+  off: { opacity: 0.45 },
 })

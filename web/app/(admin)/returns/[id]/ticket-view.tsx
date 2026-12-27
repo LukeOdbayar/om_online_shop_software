@@ -178,6 +178,22 @@ export default function TicketView({ data, options, canWrite, canSales, canProdu
             </section>
           )}
 
+          {ticket.photos.length > 0 && (
+            <section className="panel">
+              <h2>{t('jb.photos')}</h2>
+              <p className="muted small">{t('rt.photosNote')}</p>
+              <div className="photo-grid">
+                {ticket.photos.map((p, i) => (
+                  <a key={p.id} href={`/returns/${ticket.id}/photos/${p.id}`} target="_blank" rel="noreferrer">
+                    {/* Needs the login cookie and is already small, so Next's image service is not used. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/returns/${ticket.id}/photos/${p.id}`} alt={t('rt.photoAlt', { n: i + 1 })} loading="lazy" />
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section className="panel">
             <h2>{t('rt.history')}</h2>
             <ul className="plain-list">

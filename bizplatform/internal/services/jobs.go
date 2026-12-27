@@ -105,18 +105,24 @@ func scanRow(row interface{ Scan(...any) error }) (Row, error) {
 	return j, err
 }
 
-// GET /api/v1/jobs?filter=open|unpaid|all&customer=<id>
+// GET /api/v1/jobs?filter=open|mine|unpaid|all&customer=<id>
 // open = not finished yet, and everything of today. Jobs of one day come in the order of the day.
+// mine = the same, but only the jobs of the person who asks, and without the cards.
 func (h *Handler) listJobs(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
+	const open = ` AND (j.status IN ('booked', 'working')
+		       OR (j.status = 'done' AND (j.scheduled_at AT TIME ZONE $1)::date = (now() AT TIME ZONE $1)::date))`
+	const byDay = ` ORDER BY (j.scheduled_at AT TIME ZONE $1)::date, j.scheduled_at, j.code`
 	where, args := "", []any{timeZone}
-	switch r.URL.Query().Get("filter") {
+	filter := r.URL.Query().Get("filter")
+	switch filter {
 	case "", "open":
-		where = ` AND (j.status IN ('booked', 'working')
-		       OR (j.status = 'done' AND (j.scheduled_at AT TIME ZONE $1)::date = (now() AT TIME ZONE $1)::date))
-		ORDER BY (j.scheduled_at AT TIME ZONE $1)::date, j.scheduled_at, j.code`
+		where = open + byDay
+	case "mine":
+		where = open + ` AND j.assignee_id = $2` + byDay
+		args = append(args, actor(r))
 	case "unpaid":
-		where = ` AND t.owes > 0 ORDER BY (j.scheduled_at AT TIME ZONE $1)::date, j.scheduled_at, j.code`
+		where = ` AND t.owes > 0` + byDay
 	case "all":
 		where = ` AND ($2::uuid IS NULL OR j.customer_id = $2)
 		ORDER BY (j.scheduled_at AT TIME ZONE $1)::date DESC, j.scheduled_at, j.code LIMIT 500`
@@ -126,7 +132,7 @@ func (h *Handler) listJobs(w http.ResponseWriter, r *http.Request) error {
 		}
 		args = append(args, sql.NullString{String: customer, Valid: customer != ""})
 	default:
-		return httpx.BadRequest("filter must be open, unpaid or all")
+		return httpx.BadRequest("filter must be open, mine, unpaid or all")
 	}
 	rows, err := h.db.QueryContext(ctx, jobSelect+where, args...)
 	if err != nil {
@@ -143,6 +149,9 @@ func (h *Handler) listJobs(w http.ResponseWriter, r *http.Request) error {
 	}
 	if err := rows.Err(); err != nil {
 		return err
+	}
+	if filter == "mine" {
+		return httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
 	}
 
 	// The cards always count everything, whatever the filter is.

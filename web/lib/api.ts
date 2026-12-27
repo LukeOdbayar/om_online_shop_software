@@ -73,8 +73,8 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiCall<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
-  const headers: Record<string, string> = {}
+export async function apiCall<T>(method: string, path: string, body?: unknown, token?: string, more?: Record<string, string>): Promise<T> {
+  const headers: Record<string, string> = { ...more }
   const isForm = body instanceof FormData // a file: fetch sets the content type itself
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   if (token) headers['Authorization'] = `Bearer ${token}`
@@ -235,6 +235,7 @@ export type Product = {
   code: string // P-001
   name: string
   brand: string
+  barcode: string | null // printed on the box
   category_code: string | null
   category_name: string | null
   sell_price: number // 0 = not set
@@ -397,6 +398,7 @@ export type Ticket = ReturnRow & {
   product: { code: string; name: string; stock: number; broken: number; cost: number } | null // null = a service, or not bought here
   repair_sale: { id: string; code: string } | null
   events: { at: string; what: string; who: string }[] // oldest first
+  photos: { id: string; at: string }[] // how it looked when it came in
   shop: Shop
 }
 
@@ -411,7 +413,7 @@ export type FoundLine = {
   free: boolean // false = already with us, or refunded
 }
 
-export type FoundSale = { id: string; code: string; sold_at: string; customer: string; phone: string; lines: FoundLine[] }
+export type FoundSale = { id: string; code: string; sold_at: string; customer: string; phone: string; seller: string; method: PayMethod; lines: FoundLine[] }
 
 // Where a refund can be paid from, and the stores an item can go back to.
 export type ReturnOptions = { accounts: { id: string; name: string }[]; stores: { id: string; name: string }[]; shop: Shop }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"strings"
 	"time"
 
 	"bizplatform/internal/platform/httpx"
@@ -116,6 +117,8 @@ type FoundSale struct {
 	SoldAt   time.Time   `json:"sold_at"`
 	Customer string      `json:"customer"` // empty = walk-in
 	Phone    string      `json:"phone"`
+	Seller   string      `json:"seller"`
+	Method   string      `json:"method"` // cash, card, transfer, qpay
 	Lines    []FoundLine `json:"lines"`
 }
 
@@ -146,19 +149,23 @@ const lineSelect = `
 	  ((s.sold_at AT TIME ZONE $1)::date + make_interval(months => i.warranty_months))::date END AS until) w
 	WHERE i.deleted_at IS NULL`
 
-// GET /api/v1/returns/find-sale?q=   The newest 20 receipts with this number, customer name or phone.
+// GET /api/v1/returns/find-sale?q=        The newest 20 receipts with this number, customer name or phone.
+// GET /api/v1/returns/find-sale?code=S-0012   Only this one: the QR code on the receipt holds the number.
 func (h *Handler) findSale(w http.ResponseWriter, r *http.Request) error {
+	code := strings.TrimSpace(r.URL.Query().Get("code"))
 	rows, err := h.db.QueryContext(r.Context(), `
 		WITH found AS (
-		  SELECT s.id, s.code, s.sold_at, COALESCE(c.name, '') AS customer, COALESCE(c.phone, '') AS phone
-		  FROM sales s LEFT JOIN customers c ON c.id = s.customer_id
+		  SELECT s.id, s.code, s.sold_at, COALESCE(c.name, '') AS customer, COALESCE(c.phone, '') AS phone,
+		         COALESCE(u.full_name, '') AS seller, s.method
+		  FROM sales s LEFT JOIN customers c ON c.id = s.customer_id LEFT JOIN users u ON u.id = s.created_by
 		  WHERE s.deleted_at IS NULL AND ($2::text IS NULL OR s.code ILIKE $2 OR c.name ILIKE $2 OR c.phone ILIKE $2)
+		    AND ($3 = '' OR s.code = upper($3))
 		  ORDER BY s.sold_at DESC, s.code DESC LIMIT 20
 		)
-		SELECT f.id, f.code, f.sold_at, f.customer, f.phone,
+		SELECT f.id, f.code, f.sold_at, f.customer, f.phone, f.seller, f.method,
 		       l.id, l.name, l.is_product, l.qty, l.price, l.warranty_until, l.under_warranty, l.free
 		FROM found f JOIN (`+lineSelect+`) l ON l.sale_id = f.id
-		ORDER BY f.sold_at DESC, f.code DESC, l.line`, timeZone, searchText(r))
+		ORDER BY f.sold_at DESC, f.code DESC, l.line`, timeZone, searchText(r), code)
 	if err != nil {
 		return err
 	}
@@ -167,7 +174,7 @@ func (h *Handler) findSale(w http.ResponseWriter, r *http.Request) error {
 	for rows.Next() {
 		var s FoundSale
 		var l FoundLine
-		if err := rows.Scan(&s.ID, &s.Code, &s.SoldAt, &s.Customer, &s.Phone,
+		if err := rows.Scan(&s.ID, &s.Code, &s.SoldAt, &s.Customer, &s.Phone, &s.Seller, &s.Method,
 			&l.ID, &l.Name, &l.IsProduct, &l.Qty, &l.Price, &l.WarrantyUntil, &l.UnderWarranty, &l.Free); err != nil {
 			return err
 		}

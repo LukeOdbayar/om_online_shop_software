@@ -9,7 +9,7 @@ import { formatDateTime, formatDay, formatMoney } from '../../../../lib/format'
 import { statusKey } from '../../../../lib/orders'
 import { percent, priceResult, productState, profitOf, QUICK, quickPrice, stateKey } from '../../../../lib/products'
 import { Modal, useToast } from '../../../../components/ui'
-import { changeStock, setMinStock, setPrice, type StockChange } from '../actions'
+import { changeStock, setBarcode, setMinStock, setPrice, type StockChange } from '../actions'
 
 type Reason = StockChange['reason']
 // sign: 0 = the amount is the real count, -1 = take out, 1 = add back
@@ -43,6 +43,8 @@ export default function ProductView({ data, canEdit, canSeeOrders, canSeeSales, 
   const [priceText, setPriceText] = useState(p.sell_price ? String(p.sell_price) : '')
   const [priceError, setPriceError] = useState('')
   const [minText, setMinText] = useState(String(p.min_stock))
+  const [barText, setBarText] = useState(p.barcode ?? '')
+  const [barError, setBarError] = useState('')
   const [stockOpen, setStockOpen] = useState(false)
   const [reason, setReason] = useState<Reason>('count')
   const [amount, setAmount] = useState('')
@@ -85,6 +87,18 @@ export default function ProductView({ data, canEdit, canSeeOrders, canSeeSales, 
       setP(res.data)
       setMinText(String(res.data.min_stock))
       toast.show(t('pd.warnSaved'))
+    })
+  }
+
+  function saveBarcode(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    startTransition(async () => {
+      const res = await setBarcode(p.code, barText.trim())
+      if (!res.ok) return setBarError(errorText(t, res.error))
+      setP(res.data)
+      setBarText(res.data.barcode ?? '')
+      setBarError('')
+      toast.show(t('pd.barcodeSaved'))
     })
   }
 
@@ -142,6 +156,7 @@ export default function ProductView({ data, canEdit, canSeeOrders, canSeeSales, 
           </div>
           <p>
             {p.code} · {p.category_name ?? t('pr.noCat')}
+            {p.barcode && ` · ${t('pr.add.barcode')}: ${p.barcode}`}
           </p>
         </div>
         {canEdit && (
@@ -315,6 +330,26 @@ export default function ProductView({ data, canEdit, canSeeOrders, canSeeSales, 
               </ul>
             </div>
           </form>
+
+          {canEdit && (
+            <form className="panel form" onSubmit={saveBarcode} noValidate>
+              <h2>{t('pr.add.barcode')}</h2>
+              {barError && (
+                <div className="alert" role="alert">
+                  {barError}
+                </div>
+              )}
+              <div className="field">
+                <label htmlFor="pd-barcode" className="label">
+                  {t('pr.add.barcodeNote')}
+                </label>
+                <input id="pd-barcode" className="input" maxLength={64} autoComplete="off" value={barText} onChange={(e) => setBarText(e.target.value)} />
+              </div>
+              <button type="submit" className="btn btn-outline" disabled={pending}>
+                {t('pd.barcodeSave')}
+              </button>
+            </form>
+          )}
 
           {canEdit && (
             <form className="panel form" onSubmit={saveMin} noValidate>

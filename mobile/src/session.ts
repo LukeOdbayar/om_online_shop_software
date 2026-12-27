@@ -32,3 +32,8 @@ export async function clearSession() {
   await SecureStore.deleteItemAsync(TOKEN_KEY)
   await SecureStore.deleteItemAsync(KEEP_KEY)
 }
+
+// The language of the app: 'mn' or 'en'. Stays after logging out.
+const LANG_KEY = 'lang'
+export const loadLang = () => SecureStore.getItemAsync(LANG_KEY)
+export const saveLang = (lang: string) => SecureStore.setItemAsync(LANG_KEY, lang)

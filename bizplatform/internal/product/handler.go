@@ -41,14 +41,14 @@ func (h *Handler) Routes(mux *http.ServeMux, requireAuth func(http.Handler) http
 	mux.Handle("PUT /api/v1/products/{code}/min-stock", write(h.setMinStock))
 }
 
-// GET /api/v1/products?category=C-01&cursor=P-050&limit=50
+// GET /api/v1/products?category=C-01&barcode=8806094&cursor=P-050&limit=50
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	if limit <= 0 || limit > 500 {
 		limit = 50
 	}
-	items, err := h.repo.List(r.Context(), q.Get("category"), q.Get("cursor"), limit)
+	items, err := h.repo.List(r.Context(), q.Get("category"), strings.TrimSpace(q.Get("barcode")), q.Get("cursor"), limit)
 	if err != nil {
 		return err
 	}

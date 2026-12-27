@@ -33,6 +33,10 @@ func (h *Handler) Routes(mux *http.ServeMux, requireAuth func(http.Handler) http
 	mux.Handle("GET /api/v1/returns/{id}", need("returns:read", h.getTicket))
 	mux.Handle("POST /api/v1/returns", need("returns:write", h.takeIn))
 
+	// photos.go
+	mux.Handle("POST /api/v1/returns/{id}/photos", need("returns:write", h.savePhoto))
+	mux.Handle("GET /api/v1/returns/{id}/photos/{photoId}", need("returns:read", h.getPhoto))
+
 	// steps.go
 	mux.Handle("POST /api/v1/returns/{id}/decide", need("returns:write", h.decide))
 	mux.Handle("POST /api/v1/returns/{id}/arrived", need("returns:write", h.arrived))

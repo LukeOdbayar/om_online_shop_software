@@ -32,11 +32,11 @@ export function can(me: Me, permission: string) {
 // For server actions: never throws, returns ok + data or an error code.
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string }
 
-export async function apiAction<T>(method: string, path: string, body?: unknown): Promise<Result<T>> {
+export async function apiAction<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<Result<T>> {
   const token = await getToken()
   if (!token) return { ok: false, error: 'unauthorized' }
   try {
-    return { ok: true, data: await apiCall<T>(method, path, body, token) }
+    return { ok: true, data: await apiCall<T>(method, path, body, token, headers) }
   } catch (e) {
     if (e instanceof ApiError) {
       // 4xx are normal answers (wrong input, no permission). 5xx are real errors: log them.

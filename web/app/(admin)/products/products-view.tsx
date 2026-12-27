@@ -28,7 +28,7 @@ const STATE_CLASS: Record<ProductState, string> = {
   ok: 'status-stock',
 }
 
-const blankAdd = { name: '', category_code: '', cost: '', sell_price: '', start_stock: '0', min_stock: '3' }
+const blankAdd = { name: '', barcode: '', category_code: '', cost: '', sell_price: '', start_stock: '0', min_stock: '3' }
 
 export default function ProductsView({ products, categories, canEdit }: { products: Product[]; categories: Category[]; canEdit: boolean }) {
   const t = useT()
@@ -63,7 +63,7 @@ export default function ProductsView({ products, categories, canEdit }: { produc
   const rows = list
     .filter(match[filter])
     .filter((p) => cat === 'all' || (p.category_code ?? '') === cat)
-    .filter((p) => !q || `${p.code} ${p.name}`.toLowerCase().includes(q))
+    .filter((p) => !q || `${p.code} ${p.name}`.toLowerCase().includes(q) || p.barcode?.toLowerCase() === q)
 
   function openPrice(p: Product) {
     setPricing(p)
@@ -92,6 +92,7 @@ export default function ProductsView({ products, categories, canEdit }: { produc
     startTransition(async () => {
       const res = await addProduct({
         name: form.name.trim(),
+        barcode: form.barcode.trim(),
         category_code: form.category_code,
         cost: n(form.cost),
         sell_price: n(form.sell_price),
@@ -304,6 +305,13 @@ export default function ProductsView({ products, categories, canEdit }: { produc
                 {t('pr.add.name')}
               </label>
               <input id="pa-name" className="input" placeholder={t('pr.add.namePh')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus />
+            </div>
+            <div className="field">
+              <label htmlFor="pa-barcode" className="label">
+                {t('pr.add.barcode')}
+              </label>
+              <input id="pa-barcode" className="input" maxLength={64} autoComplete="off" value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} />
+              <p className="muted small">{t('pr.add.barcodeNote')}</p>
             </div>
             <div className="field">
               <label htmlFor="pa-cat" className="label">
